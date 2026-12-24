@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_stock_count_resolve_form" model="ir.ui.view">
+        <field name="name">stock.count.resolve.form</field>
+        <field name="model">stock.count.resolve</field>
+        <field name="arch" type="xml">
+            <form string="Resolve Pending Adjustment">
+                <div class="alert alert-warning" role="alert" invisible="not warning">
+                    <field name="warning"/>
+                </div>
+                <field name="pending_ids" readonly="1">
+                    <list>
+                        <field name="warehouse_id"/>
+                        <field name="product_id"/>
+                        <field name="serial_name"/>
+                        <field name="kind"/>
+                        <field name="open_qty"/>
+                        <field name="hint"/>
+                    </list>
+                </field>
+                <group>
+                    <field name="kind" widget="radio"/>
+                    <field name="pending_count" invisible="1"/>
+                    <field name="max_qty" invisible="1"/>
+                    <field name="is_admin" invisible="1"/>
+                    <field name="qty" invisible="pending_count != 1 or kind in ('transfer', 'swap')"/>
+                    <field name="picking_id" invisible="kind not in ('explained', 'swap')"
+                           placeholder="Optional for a swap: the corrected sale or purchase delivery"/>
+                    <field name="note"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Resolve" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

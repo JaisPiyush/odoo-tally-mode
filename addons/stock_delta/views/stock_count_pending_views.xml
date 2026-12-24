@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_stock_count_pending_list" model="ir.ui.view">
+        <field name="name">stock.count.pending.list</field>
+        <field name="model">stock.count.pending</field>
+        <field name="arch" type="xml">
+            <list string="Pending Adjustments" create="0" delete="0"
+                  decoration-danger="is_overdue" decoration-muted="state != 'open'">
+                <header>
+                    <button name="action_resolve" type="object" string="Resolve"/>
+                </header>
+                <field name="count_id"/>
+                <field name="count_date"/>
+                <field name="warehouse_id"/>
+                <field name="categ_id" optional="hide"/>
+                <field name="product_id"/>
+                <field name="serial_name"/>
+                <field name="kind" widget="badge" decoration-danger="kind == 'shortage'" decoration-info="kind == 'excess'"/>
+                <field name="difference" sum="Total"/>
+                <field name="open_qty" sum="Total"/>
+                <field name="age_days"/>
+                <field name="hint" optional="show"/>
+                <field name="resolution_summary" optional="show"/>
+                <field name="state" widget="badge" decoration-warning="state == 'open'" decoration-success="state == 'closed'"/>
+                <field name="is_overdue" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_stock_count_pending_form" model="ir.ui.view">
+        <field name="name">stock.count.pending.form</field>
+        <field name="model">stock.count.pending</field>
+        <field name="arch" type="xml">
+            <form string="Pending Adjustment" create="0" delete="0" edit="0">
+                <header>
+                    <button name="action_resolve" type="object" string="Resolve" class="btn-primary" invisible="state != 'open'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <div class="alert alert-danger" role="alert" invisible="not is_overdue">
+                        This difference has been pending for <field name="age_days" class="d-inline"/> days.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="count_id"/>
+                            <field name="count_date"/>
+                            <field name="warehouse_id"/>
+                            <field name="product_id"/>
+                            <field name="lot_id" invisible="not lot_id"/>
+                            <field name="serial_name" invisible="not serial_name"/>
+                            <field name="hint" invisible="not hint"/>
+                        </group>
+                        <group>
+                            <field name="computer_qty"/>
+                            <field name="counted_qty"/>
+                            <field name="difference"/>
+                            <field name="resolved_qty"/>
+                            <field name="open_qty"/>
+                            <field name="is_overdue" invisible="1"/>
+                        </group>
+                    </group>
+                    <field name="resolution_ids">
+                        <list>
+                            <field name="date"/>
+                            <field name="kind"/>
+                            <field name="qty"/>
+                            <field name="user_id"/>
+                            <field name="picking_id"/>
+                            <field name="paired_pending_id"/>
+                            <field name="superseded_by_id"/>
+                            <field name="move_ids" widget="many2many_tags"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_stock_count_pending_search" model="ir.ui.view">
+        <field name="name">stock.count.pending.search</field>
+        <field name="model">stock.count.pending</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="serial_name" string="IMEI"/>
+                <field name="warehouse_id"/>
+                <field name="count_id"/>
+                <field name="categ_id"/>
+                <filter string="Open" name="open" domain="[('state', '=', 'open')]"/>
+                <filter string="Overdue" name="overdue" domain="[('is_overdue', '=', True)]"/>
+                <filter string="Resolved" name="closed" domain="[('state', '=', 'closed')]"/>
+                <filter string="Replaced by Recount" name="superseded" domain="[('state', '=', 'superseded')]"/>
+                <separator/>
+                <filter string="Shortage" name="shortage" domain="[('kind', '=', 'shortage')]"/>
+                <filter string="Excess" name="excess" domain="[('kind', '=', 'excess')]"/>
+                <separator/>
+                <filter name="count_date" date="count_date"/>
+                <group>
+                    <filter string="Godown" name="by_warehouse" context="{'group_by': 'warehouse_id'}"/>
+                    <filter string="Item" name="by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Stock Group" name="by_categ" context="{'group_by': 'categ_id'}"/>
+                    <filter string="Shortage / Excess" name="by_kind" context="{'group_by': 'kind'}"/>
+                    <filter string="Record" name="by_count" context="{'group_by': 'count_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_stock_count_pending" model="ir.actions.act_window">
+        <field name="name">Pending Adjustments</field>
+        <field name="res_model">stock.count.pending</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No pending differences</p>
+            <p>Differences from confirmed Stock Adjustment Records show here until they are resolved.</p>
+        </field>
+    </record>
+</odoo>

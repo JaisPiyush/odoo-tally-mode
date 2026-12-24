@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_stock_tally" name="Stock Tally" parent="stock.menu_stock_root" sequence="5"
+              groups="stock.group_stock_user"/>
+    <menuitem id="menu_stock_delta_report" name="Delta Stock" parent="menu_stock_tally"
+              action="action_stock_delta_report" sequence="10"/>
+    <menuitem id="menu_stock_count" name="Stock Adjustment Records" parent="menu_stock_tally"
+              action="action_stock_count" sequence="20"/>
+    <menuitem id="menu_stock_count_pending" name="Pending Adjustments" parent="menu_stock_tally"
+              action="action_stock_count_pending" sequence="30"/>
+</odoo>

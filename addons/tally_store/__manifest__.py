@@ -12,6 +12,7 @@
         'phone_trade',
         'tally_mode',
         'tally_backup',
+        'stock_delta',
     ],
     'data': [
         'views/res_users_views.xml',

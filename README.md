@@ -16,6 +16,7 @@ product categories, price levels are price lists, IMEIs are Odoo serial numbers.
 |---|---|
 | `addons/tally_mode` | The Tally-mode app: screens, voucher engine, reports, Excel export, voucher lock, hidden ledgers |
 | `addons/phone_trade` | IMEI 1 / IMEI 2 on Odoo serial numbers, Luhn check, duplicate check, warranty dates |
+| `addons/stock_delta` | Stock tally in the Inventory app: Delta Stock report, Stock Adjustment Records, pending differences and their resolutions |
 | `addons/tally_backup` | Daily full backups (database + filestore) to Cloudflare R2, with retention and checkpoints |
 | `addons/tally_store` | One module that installs everything the store needs (Indian accounting, inventory, sales, purchase, POS, accounting kit, the two add-ons above) |
 | `vendor/` | Cybrosys `base_accounting_kit` 20.0.4 and `qifparse`, copied so the image builds offline (see `vendor/VENDORED.md`) |
@@ -139,16 +140,54 @@ the IMEIs in stock, and IMEI Enquiry (where a handset came from, where it went, 
 The Cybrosys kit's own reports (General Ledger, Partner Ledger, Ageing, Cash Book, Bank Book)
 stay available in Odoo's Invoicing menu.
 
+## Stock tally (Inventory → Stock Tally)
+
+**Delta Stock** is a date-range report per godown. It lists every item that moved in the period with
+Opening, Inward, Outward, Closing, Sold (net of sales returns), Purchased (net of purchase returns),
+**Pending Adjustment** and **Adjusted Closing** (closing + pending). *Sold only* lists the items that had
+sales or sales returns; *Purchase only* the items that had purchases or purchase returns. Closing is
+always the true closing. Items with an open pending adjustment are listed too (untick *Also list items
+with pending adjustments* to hide the ones that didn't move). **Open as List** gives Odoo's search,
+filters (with pending, shortage, excess, handsets, sold, purchased, negative closing) and group by
+(godown, stock group, item); **Export to Excel** downloads the sheet. Moves between shelves of the same
+godown don't count; moves between godowns show as other inward and outward.
+
+A **Stock Adjustment Record** (SAR) is a count of one godown. Enter only the items that differ
+(**Count Selected Items** on the report prefills the computer stock, so you only edit what's different).
+Difference = actual − computer, with the computer stock taken at the count time from validated moves.
+Phones are compared IMEI by IMEI: scan every IMEI on the shelf for that model (IMEI 1 or 2) and the
+record shows missing and extra IMEIs even when the totals match. Receipts and deliveries planned up to
+the count time but not validated are listed on the record, because they cause false differences.
+Confirming the record opens one **pending item** per difference and changes nothing in stock on hand.
+
+Pending items close only by a resolution, and every resolution is kept as history:
+
+| Resolution | When | Stock |
+|---|---|---|
+| Found | A shortage turned up (e.g. it was in another cabinet) | No change |
+| Explained by an entry | A late or corrected receipt, delivery or return explains it (link the transfer, or write a note) | No change |
+| Written off | A shortage is lost | Scraps it (that exact IMEI) to *Stock Count Write-off*, dated that day; with real-time valuation the value goes to the stock loss account in Inventory settings. Inventory admins only |
+| Accepted excess | An excess is real stock | Positive inventory adjustment (creates the IMEI if the system never had it). Inventory admins only |
+| Wrong godown | A shortage in one godown and the same item (same IMEI) in excess in another | One internal transfer between the two |
+| Item swap | A shortage and an excess of different items or IMEIs in one godown (e.g. 128GB sold as 256GB) | With the corrected entry linked: no change. Without: both adjusted at once. Inventory admins only |
+
+Part of a difference can be resolved and the rest left pending. Counting the same item in the same
+godown again replaces its older open items ("Replaced by recount"), so nothing is counted twice.
+Open items older than the number of days set in Inventory settings (*Stock Tally*, default 7) are
+flagged as overdue. The Pending Adjustment column of a past period shows what was open at the end of
+that period.
+
 ## Tests
 
 ```bash
-scripts/test.sh                    # Python tests: IMEI checks, every voucher type, lock, hidden ledgers, reports, Excel
+scripts/test.sh                    # Python tests: IMEI checks, every voucher type, lock, hidden ledgers, reports, Excel, stock tally
 ```
 
 The keyboard test needs a running server with a database `t2` (admin/admin):
 
 ```bash
 cd tests/ui && npm install && npm test
+node stock_delta_screens.cjs       # Stock Tally screens: report, SAR, pending list, Resolve popup
 ```
 
 It enters a purchase with two IMEIs, a sale found by IMEI 2, a receipt against the invoice

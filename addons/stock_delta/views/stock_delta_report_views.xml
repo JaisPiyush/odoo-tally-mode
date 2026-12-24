@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Report header: period, movement filter, godowns -->
+    <record id="view_stock_delta_report_form" model="ir.ui.view">
+        <field name="name">stock.delta.report.form</field>
+        <field name="model">stock.delta.report</field>
+        <field name="arch" type="xml">
+            <form string="Delta Stock">
+                <header>
+                    <button name="action_compute" type="object" string="Refresh" class="btn-primary"/>
+                    <button name="action_open_lines" type="object" string="Open as List"
+                            help="All the lines with Odoo's search, filters and group by"/>
+                    <button name="action_export_xlsx" type="object" string="Export to Excel"/>
+                    <button name="action_new_count" type="object" string="New Stock Adjustment Record"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_lines" type="object" class="oe_stat_button" icon="fa-list">
+                            <field name="line_count" widget="statinfo" string="Items"/>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="movement" widget="radio"/>
+                        </group>
+                        <group>
+                            <field name="warehouse_ids" widget="many2many_tags" options="{'no_create': True}"
+                                   placeholder="All godowns"/>
+                            <field name="include_pending"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="computed_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Items" name="lines">
+                            <field name="line_ids" readonly="1">
+                                <list decoration-danger="pending_qty &lt; 0" decoration-info="pending_qty &gt; 0">
+                                    <field name="warehouse_id"/>
+                                    <field name="product_id"/>
+                                    <field name="opening_qty" sum="Total"/>
+                                    <field name="in_qty" sum="Total"/>
+                                    <field name="out_qty" sum="Total"/>
+                                    <field name="closing_qty" sum="Total"/>
+                                    <field name="sale_qty" sum="Total"/>
+                                    <field name="purchase_qty" sum="Total"/>
+                                    <field name="pending_qty" sum="Total"/>
+                                    <field name="adjusted_qty" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Stock Adjustment Records" name="counts">
+                            <field name="count_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="warehouse_id"/>
+                                    <field name="count_date"/>
+                                    <field name="open_pending_count" string="Open differences"/>
+                                    <field name="state" widget="badge" decoration-warning="state == 'confirmed'" decoration-success="state == 'done'"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_stock_delta_report_list" model="ir.ui.view">
+        <field name="name">stock.delta.report.list</field>
+        <field name="model">stock.delta.report</field>
+        <field name="arch" type="xml">
+            <list string="Delta Stock Reports">
+                <field name="name"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="movement"/>
+                <field name="warehouse_ids" widget="many2many_tags"/>
+                <field name="line_count" string="Items"/>
+                <field name="computed_at"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_stock_delta_report" model="ir.actions.act_window">
+        <field name="name">Delta Stock</field>
+        <field name="res_model">stock.delta.report</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Tally the stock for a period</p>
+            <p>Pick the dates and godowns. Every item that moved shows with its opening, inward,
+               outward and closing stock, its pending adjustment and the adjusted closing.</p>
+        </field>
+    </record>
+
+    <!-- Lines: the report itself, with search / filters / group by -->
+    <record id="view_stock_delta_report_line_list" model="ir.ui.view">
+        <field name="name">stock.delta.report.line.list</field>
+        <field name="model">stock.delta.report.line</field>
+        <field name="arch" type="xml">
+            <list string="Delta Stock" create="0" edit="0" delete="0"
+                  decoration-danger="pending_qty &lt; 0" decoration-info="pending_qty &gt; 0">
+                <header>
+                    <button name="action_count_selected" type="object" string="Count Selected Items"/>
+                </header>
+                <field name="warehouse_id"/>
+                <field name="categ_id" optional="show"/>
+                <field name="product_id"/>
+                <field name="uom_id" optional="hide"/>
+                <field name="opening_qty" sum="Total"/>
+                <field name="purchase_in_qty" optional="hide" sum="Total"/>
+                <field name="purchase_return_qty" optional="hide" sum="Total"/>
+                <field name="sale_out_qty" optional="hide" sum="Total"/>
+                <field name="sale_return_qty" optional="hide" sum="Total"/>
+                <field name="other_in_qty" optional="hide" sum="Total"/>
+                <field name="other_out_qty" optional="hide" sum="Total"/>
+                <field name="in_qty" sum="Total"/>
+                <field name="out_qty" sum="Total"/>
+                <field name="closing_qty" sum="Total"/>
+                <field name="sale_qty" optional="show" sum="Total"/>
+                <field name="purchase_qty" optional="show" sum="Total"/>
+                <field name="pending_qty" sum="Total"/>
+                <field name="adjusted_qty" sum="Total"/>
+                <button name="action_open_moves" type="object" icon="fa-exchange" title="Moves in the period"/>
+                <button name="action_open_pending" type="object" icon="fa-balance-scale" title="Pending adjustments"
+                        invisible="not has_pending"/>
+                <field name="has_pending" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_stock_delta_report_line_search" model="ir.ui.view">
+        <field name="name">stock.delta.report.line.search</field>
+        <field name="model">stock.delta.report.line</field>
+        <field name="arch" type="xml">
+            <search string="Delta Stock">
+                <field name="product_id"/>
+                <field name="categ_id"/>
+                <field name="warehouse_id"/>
+                <field name="report_id"/>
+                <separator/>
+                <filter string="With Pending Adjustment" name="pending" domain="[('has_pending', '=', True)]"/>
+                <filter string="Shortage Pending" name="shortage" domain="[('pending_qty', '&lt;', 0)]"/>
+                <filter string="Excess Pending" name="excess" domain="[('pending_qty', '&gt;', 0)]"/>
+                <separator/>
+                <filter string="Net Change" name="net_change" domain="[('net_change', '!=', 0)]"/>
+                <filter string="Sold" name="sold" domain="['|', ('sale_out_qty', '!=', 0), ('sale_return_qty', '!=', 0)]"/>
+                <filter string="Purchased" name="purchased" domain="['|', ('purchase_in_qty', '!=', 0), ('purchase_return_qty', '!=', 0)]"/>
+                <filter string="Negative Closing" name="negative" domain="[('closing_qty', '&lt;', 0)]"/>
+                <separator/>
+                <filter string="Handsets (IMEI)" name="handsets" domain="[('product_id.is_handset', '=', True)]"/>
+                <group>
+                    <filter string="Godown" name="by_warehouse" context="{'group_by': 'warehouse_id'}"/>
+                    <filter string="Stock Group" name="by_categ" context="{'group_by': 'categ_id'}"/>
+                    <filter string="Item" name="by_product" context="{'group_by': 'product_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_stock_delta_report_line" model="ir.actions.act_window">
+        <field name="name">Delta Stock</field>
+        <field name="res_model">stock.delta.report.line</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_stock_delta_report_line_list"/>
+        <field name="search_view_id" ref="view_stock_delta_report_line_search"/>
+    </record>
+</odoo>

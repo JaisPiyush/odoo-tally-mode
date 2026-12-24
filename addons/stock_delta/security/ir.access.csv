@@ -1,0 +1,11 @@
+id,name,model_id,group_id/id,operation,domain
+access_stock_delta_report_user,stock.delta.report user,stock.delta.report,stock.group_stock_user,crud,
+access_stock_delta_report_line_user,stock.delta.report.line user,stock.delta.report.line,stock.group_stock_user,crud,
+access_stock_count_user,stock.count user,stock.count,stock.group_stock_user,crud,
+access_stock_count_line_user,stock.count.line user,stock.count.line,stock.group_stock_user,crud,
+access_stock_count_pending_user,stock.count.pending user,stock.count.pending,stock.group_stock_user,cru,
+access_stock_count_resolution_user,stock.count.resolution user,stock.count.resolution,stock.group_stock_user,cr,
+access_stock_count_resolve_user,stock.count.resolve user,stock.count.resolve,stock.group_stock_user,crud,
+stock_delta_report_company_rule,Delta stock report multi-company,stock.delta.report,,crud,"[('company_id', 'in', company_ids)]"
+stock_count_company_rule,Stock adjustment record multi-company,stock.count,,crud,"[('company_id', 'in', company_ids)]"
+stock_count_pending_company_rule,Pending adjustment multi-company,stock.count.pending,,crud,"[('company_id', 'in', company_ids)]"

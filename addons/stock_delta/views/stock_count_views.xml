@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_stock_count_form" model="ir.ui.view">
+        <field name="name">stock.count.form</field>
+        <field name="model">stock.count</field>
+        <field name="arch" type="xml">
+            <form string="Stock Adjustment Record">
+                <header>
+                    <button name="action_confirm" type="object" string="Confirm Differences" class="btn-primary"
+                            invisible="state != 'draft'"
+                            confirm="This records the differences as pending. Stock on hand does not change. Continue?"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state != 'draft'"/>
+                    <button name="action_draft" type="object" string="Set to Draft" invisible="state != 'cancel'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_pending" type="object" class="oe_stat_button" icon="fa-balance-scale"
+                                invisible="not difference_count">
+                            <field name="open_pending_count" widget="statinfo" string="Open Differences"/>
+                        </button>
+                        <button name="action_open_pickings" type="object" class="oe_stat_button" icon="fa-truck"
+                                invisible="not open_picking_count">
+                            <field name="open_picking_count" widget="statinfo" string="Unvalidated Transfers"/>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <div class="alert alert-warning" role="alert" invisible="not open_picking_count or state != 'draft'">
+                        Some receipts or deliveries of this godown are planned up to the count time but not validated.
+                        They can make a difference look like a shortage or an excess: validate them or check them
+                        under Unvalidated Transfers before confirming.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="warehouse_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="count_date" readonly="state != 'draft'"/>
+                            <field name="user_id" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="report_id" invisible="not report_id"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Counted Items" name="lines">
+                            <p class="text-muted" invisible="state != 'draft'">
+                                Enter only the items that differ. For phones, scan every IMEI found on the shelf
+                                for that model (IMEI 1 or IMEI 2); missing and extra IMEIs both show, even when
+                                the totals match. Difference = actual - computer.
+                            </p>
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom" decoration-danger="difference &lt; 0" decoration-info="difference &gt; 0">
+                                    <field name="product_id" options="{'no_create': True}"/>
+                                    <field name="is_serial" column_invisible="1"/>
+                                    <field name="computer_qty"/>
+                                    <field name="counted_qty" readonly="is_serial"/>
+                                    <field name="difference"/>
+                                    <field name="scanned_serials" invisible="not is_serial" optional="show"/>
+                                    <field name="missing_serials" invisible="not is_serial" optional="show"/>
+                                    <field name="extra_serials" invisible="not is_serial" optional="show"/>
+                                    <field name="uom_id" optional="hide"/>
+                                    <button name="action_fill_computer" type="object" icon="fa-clone"
+                                            title="Fill with the computer stock" column_invisible="parent.state != 'draft'"/>
+                                </list>
+                                <form>
+                                    <group>
+                                        <group>
+                                            <field name="product_id" options="{'no_create': True}"/>
+                                            <field name="is_serial" invisible="1"/>
+                                            <field name="computer_qty"/>
+                                            <field name="counted_qty" readonly="is_serial"/>
+                                            <field name="difference"/>
+                                        </group>
+                                    </group>
+                                    <group invisible="not is_serial">
+                                        <group><field name="scanned_serials" placeholder="Scan IMEIs, one per line"/></group>
+                                        <group>
+                                            <field name="computer_serials"/>
+                                            <field name="missing_serials"/>
+                                            <field name="extra_serials"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Differences" name="pending" invisible="state == 'draft'">
+                            <field name="pending_ids">
+                                <list decoration-danger="difference &lt; 0" decoration-info="difference &gt; 0"
+                                      decoration-muted="state != 'open'">
+                                    <field name="product_id"/>
+                                    <field name="serial_name"/>
+                                    <field name="computer_qty"/>
+                                    <field name="counted_qty"/>
+                                    <field name="difference"/>
+                                    <field name="open_qty"/>
+                                    <field name="hint"/>
+                                    <field name="resolution_summary"/>
+                                    <field name="state" widget="badge" decoration-warning="state == 'open'" decoration-success="state == 'closed'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Unvalidated Transfers" name="pickings" invisible="not open_picking_count">
+                            <field name="open_picking_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="picking_type_id"/>
+                                    <field name="partner_id"/>
+                                    <field name="scheduled_date"/>
+                                    <field name="origin"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_stock_count_list" model="ir.ui.view">
+        <field name="name">stock.count.list</field>
+        <field name="model">stock.count</field>
+        <field name="arch" type="xml">
+            <list string="Stock Adjustment Records">
+                <field name="name"/>
+                <field name="warehouse_id"/>
+                <field name="count_date"/>
+                <field name="user_id" optional="show"/>
+                <field name="difference_count" string="Differences"/>
+                <field name="open_pending_count" string="Open"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"
+                       decoration-warning="state == 'confirmed'" decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_stock_count_search" model="ir.ui.view">
+        <field name="name">stock.count.search</field>
+        <field name="model">stock.count</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="warehouse_id"/>
+                <field name="line_ids" string="Item" filter_domain="[('line_ids.product_id', 'ilike', self)]"/>
+                <filter string="Draft" name="draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="Pending" name="pending" domain="[('state', '=', 'confirmed')]"/>
+                <filter string="Settled" name="done" domain="[('state', '=', 'done')]"/>
+                <separator/>
+                <filter name="count_date" date="count_date"/>
+                <group>
+                    <filter string="Godown" name="by_warehouse" context="{'group_by': 'warehouse_id'}"/>
+                    <filter string="Status" name="by_state" context="{'group_by': 'state'}"/>
+                    <filter string="Counted By" name="by_user" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_stock_count" model="ir.actions.act_window">
+        <field name="name">Stock Adjustment Records</field>
+        <field name="res_model">stock.count</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Record a stock count</p>
+            <p>Enter the items whose shelf stock differs from the computer. The differences stay
+               pending until you resolve them; stock on hand does not change.</p>
+        </field>
+    </record>
+</odoo>
