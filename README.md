@@ -1,0 +1,1 @@
+# odoo-tally-mode
