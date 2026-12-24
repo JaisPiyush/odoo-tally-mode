@@ -32,6 +32,9 @@ class AccountJournal(models.Model):
                                    ('code', 'not in', ['EXCH', 'CABA', 'STJ'])], limit=1)
         if misc and not misc.tally_voucher_type:
             misc.tally_voucher_type = 'journal'
+        if not Journal.search(base + [('type', '=', 'cash')], limit=1):
+            # Tally's Cash ledger: Odoo creates its account with the journal.
+            created |= Journal.create({'name': 'Cash', 'code': 'CSH1', 'type': 'cash', 'company_id': company.id})
         for jtype, vtype in (('sale', 'sales'), ('purchase', 'purchase')):
             journal = Journal.search(base + [('type', '=', jtype)], limit=1)
             if journal and not journal.tally_voucher_type:
@@ -48,3 +51,12 @@ class AccountJournal(models.Model):
             self._tally_setup_journals(company)
             journal = self.search([('company_id', '=', company.id), ('tally_voucher_type', '=', key)], limit=1)
         return journal
+
+
+class AccountChartTemplate(models.AbstractModel):
+    _inherit = 'account.chart.template'
+
+    def _load(self, template_code, company, install_demo, force_create=True):
+        res = super()._load(template_code, company, install_demo, force_create)
+        self.env['account.journal']._tally_setup_journals(self.env['res.company'].browse(company.id))
+        return res

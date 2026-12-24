@@ -10,6 +10,7 @@ class TallyCommon(AccountTestInvoicingCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.user.group_ids += cls.env.ref('tally_mode.group_tally_admin')
         cls.env['account.journal']._tally_setup_journals(cls.env.company)
         cls.today = fields.Date.context_today(cls.env['res.users'])
         cls.warehouse = cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1)

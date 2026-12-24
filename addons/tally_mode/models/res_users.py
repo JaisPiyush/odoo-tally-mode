@@ -31,7 +31,7 @@ class ResUsers(models.Model):
     def write(self, vals):
         res = super().write(vals)
         if {'tally_hidden_account_ids', 'tally_hidden_partner_ids'} & set(vals):
-            self.env.registry.clear_cache()
+            self.env.transaction.invalidate_ormcache('default')
         return res
 
 

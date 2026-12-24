@@ -1,22 +1,8 @@
-import logging
-
-_logger = logging.getLogger(__name__)
-
-
 def post_init_hook(env):
-    """Put a fresh database on the Indian chart of accounts and set up Tally journals.
+    """Set up the Tally voucher journals on companies that already have a chart of accounts.
 
-    Only touches a company that has no accounting entries yet, so it is safe on a live database.
+    Create the database with ``scripts/new-db.sh`` (country India) so Odoo loads the
+    Indian chart of accounts and GST taxes; Tally mode adds its journals when the chart loads.
     """
-    india = env.ref('base.in')
-    inr = env.ref('base.INR')
-    for company in env['res.company'].search([]):
-        if company.chart_template != 'in' and not company.root_id._existing_accounting():
-            if not company.country_id:
-                company.country_id = india
-            if company.country_id == india:
-                inr.active = True
-                company.currency_id = inr
-                _logger.info('Loading the Indian chart of accounts on %s', company.name)
-                env['account.chart.template'].try_loading('in', company, install_demo=False)
+    for company in env['res.company'].search([('chart_template', '!=', False)]):
         env['account.journal']._tally_setup_journals(company)
