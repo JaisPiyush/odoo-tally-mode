@@ -1,7 +1,29 @@
 from datetime import timedelta
 
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+
+from odoo.addons.phone_trade.models.imei import normalize_imei
+
+_SPLIT = re.compile(r'[\s,;]+')
+
+
+def parse_serials(text):
+    """Scanned or typed IMEIs, one per line (or separated by commas), without duplicates."""
+    seen, tokens = set(), []
+    for raw in _SPLIT.split(text or ''):
+        token = raw.strip()
+        if not token:
+            continue
+        digits = normalize_imei(token)
+        if digits and len(digits) == 15 and not any(c.isalpha() for c in token):
+            token = digits
+        if token not in seen:
+            seen.add(token)
+            tokens.append(token)
+    return tokens
 
 RESOLUTION_KINDS = [
     ('found', 'Found'),
@@ -30,9 +52,7 @@ class StockCountPending(models.Model):
     count_date = fields.Datetime(related='count_id.count_date', store=True, string='Counted On')
     product_id = fields.Many2one('product.product', 'Item', required=True, readonly=True, index=True)
     categ_id = fields.Many2one(related='product_id.categ_id', store=True, string='Stock Group')
-    lot_id = fields.Many2one('stock.lot', 'IMEI / Serial', readonly=True)
-    serial_name = fields.Char('IMEI', readonly=True,
-                              help='The scanned number, kept even when it is not in the system')
+    is_serial = fields.Boolean(compute='_compute_is_serial', string='Tracked by IMEI')
     uom_id = fields.Many2one(related='product_id.uom_id', string='Unit')
     computer_qty = fields.Float('Computer', digits='Product Unit', readonly=True)
     counted_qty = fields.Float('Actual', digits='Product Unit', readonly=True)
@@ -51,13 +71,16 @@ class StockCountPending(models.Model):
     resolution_ids = fields.One2many('stock.count.resolution', 'pending_id', string='Resolutions', readonly=True)
     resolution_summary = fields.Char('Resolution', compute='_compute_open', store=True)
 
-    @api.depends('count_id.name', 'product_id', 'serial_name', 'difference')
+    @api.depends('count_id.name', 'product_id', 'difference')
     def _compute_name(self):
         for item in self:
             parts = [item.count_id.name or '', item.product_id.display_name or '']
-            if item.serial_name:
-                parts.append(item.serial_name)
             item.name = '%s · %+g' % (' · '.join(p for p in parts if p), item.difference)
+
+    @api.depends('product_id.tracking')
+    def _compute_is_serial(self):
+        for item in self:
+            item.is_serial = item.product_id.tracking == 'serial'
 
     @api.depends('difference')
     def _compute_kind(self):
@@ -186,8 +209,12 @@ class StockCountPending(models.Model):
             raise UserError(_('Pick the transfer that explains the difference, or write what explains it.'))
         return self._add_resolution('explained', qty, note, picking_id=picking.id if picking else False)
 
-    def resolve_write_off(self, qty=None, note=False):
-        """The shortage is lost: scrap it (that exact IMEI) to the write-off location, dated today."""
+    def resolve_write_off(self, qty=None, note=False, lots=None):
+        """The shortage is lost: scrap it to the write-off location, dated today.
+
+        For a phone, ``lots`` are the IMEIs written off; without them the handsets received
+        longest ago in that godown are taken.
+        """
         self.ensure_one()
         self._check_admin('write_off')
         qty = abs(self.open_qty) if qty is None else qty
@@ -195,25 +222,34 @@ class StockCountPending(models.Model):
         if self.kind != 'shortage':
             raise UserError(_('Only a shortage can be written off.'))
         dest = self.company_id._stock_delta_writeoff_location()
-        moves = self._move_out_of_godown(self.warehouse_id, self.product_id, qty, self.lot_id, dest,
+        moves = self._move_out_of_godown(self.warehouse_id, self.product_id, qty, lots, dest,
                                          _('%s: written off', self.count_id.name), scrap=True)
-        return self._add_resolution('write_off', qty, note, move_ids=[(6, 0, moves.ids)])
+        return self._add_resolution('write_off', qty, note, move_ids=[(6, 0, moves.ids)],
+                                    lot_ids=[(6, 0, moves.move_line_ids.lot_id.ids)])
 
-    def resolve_accept(self, qty=None, note=False):
-        """The excess is real stock: bring it in with a positive inventory adjustment."""
+    def resolve_accept(self, qty=None, note=False, serials=None):
+        """The excess is real stock: bring it in with a positive inventory adjustment.
+
+        For a phone, ``serials`` are the IMEIs of the extra handsets (one per piece).
+        """
         self.ensure_one()
         self._check_admin('accept')
         qty = abs(self.open_qty) if qty is None else qty
         self._check_open(qty)
         if self.kind != 'excess':
             raise UserError(_('Only an excess can be accepted.'))
-        lot = self._lot_for_incoming(self.product_id)
-        moves = self._move_into_godown(self.warehouse_id, self.product_id, qty, lot,
+        lots = self._lots_for_incoming(self.product_id, qty, serials)
+        moves = self._move_into_godown(self.warehouse_id, self.product_id, qty, lots,
                                        _('%s: accepted excess', self.count_id.name))
-        return self._add_resolution('accept', qty, note, move_ids=[(6, 0, moves.ids)])
+        return self._add_resolution('accept', qty, note, move_ids=[(6, 0, moves.ids)],
+                                    lot_ids=[(6, 0, lots.ids)])
 
-    def resolve_transfer(self, other, note=False):
-        """Shortage in one godown + excess of the same item in another: one internal transfer."""
+    def resolve_transfer(self, other, note=False, lots=None):
+        """Shortage in one godown + excess of the same item in another: one internal transfer.
+
+        For a phone, ``lots`` are the IMEIs moved; without them the handsets received longest
+        ago in the shortage godown are moved.
+        """
         shortage, excess = self._pair(other)
         if shortage.product_id != excess.product_id:
             raise UserError(_('A wrong-godown transfer needs the same item on both sides. '
@@ -221,43 +257,41 @@ class StockCountPending(models.Model):
         if shortage.warehouse_id == excess.warehouse_id:
             raise UserError(_('Both differences are in %s. A transfer needs two godowns.',
                               shortage.warehouse_id.name))
-        if (shortage.lot_id or excess.lot_id) and shortage.lot_id != excess.lot_id:
-            raise UserError(_('The IMEIs differ (%(a)s and %(b)s). A transfer moves the same handset.',
-                              a=shortage.serial_name or '-', b=excess.serial_name or '-'))
         qty = min(abs(shortage.open_qty), abs(excess.open_qty))
         dest = excess.warehouse_id.lot_stock_id
-        moves = self._move_out_of_godown(shortage.warehouse_id, shortage.product_id, qty, shortage.lot_id, dest,
+        moves = self._move_out_of_godown(shortage.warehouse_id, shortage.product_id, qty, lots, dest,
                                          _('%(a)s / %(b)s: wrong godown', a=shortage.count_id.name,
                                            b=excess.count_id.name))
-        res = shortage._add_resolution('transfer', qty, note, move_ids=[(6, 0, moves.ids)],
-                                       paired_pending_id=excess.id)
-        res |= excess._add_resolution('transfer', qty, note, move_ids=[(6, 0, moves.ids)],
-                                      paired_pending_id=shortage.id)
+        vals = {'move_ids': [(6, 0, moves.ids)], 'lot_ids': [(6, 0, moves.move_line_ids.lot_id.ids)]}
+        res = shortage._add_resolution('transfer', qty, note, paired_pending_id=excess.id, **vals)
+        res |= excess._add_resolution('transfer', qty, note, paired_pending_id=shortage.id, **vals)
         return res
 
-    def resolve_swap(self, other, note=False, picking=None):
-        """Shortage of one item + excess of another (or another IMEI) in the same godown.
+    def resolve_swap(self, other, note=False, picking=None, lots=None, serials=None):
+        """Shortage of one item + excess of another in the same godown (e.g. 128GB sold as 256GB).
 
-        With the correcting entry (e.g. the sale or purchase fixed to the right item) both
-        close with no stock move. Without it, both are adjusted at once: the missing item
-        goes out and the found item comes in.
+        With the correcting entry (the sale or purchase fixed to the right item) both close with
+        no stock move. Without it, both are adjusted at once: the missing item goes out (``lots``,
+        or the oldest handsets) and the found item comes in (``serials`` for a phone).
         """
         shortage, excess = self._pair(other)
         if shortage.warehouse_id != excess.warehouse_id:
             raise UserError(_('An item swap is within one godown. For two godowns use Wrong godown.'))
-        if shortage.product_id == excess.product_id and shortage.lot_id == excess.lot_id:
-            raise UserError(_('Both sides are the same item. Use Found or Wrong godown instead.'))
+        if shortage.product_id == excess.product_id:
+            raise UserError(_('Both sides are the same item. Use Found or Explained instead.'))
         qty = min(abs(shortage.open_qty), abs(excess.open_qty))
         moves = self.env['stock.move']
+        lots_in = self.env['stock.lot']
         if not picking:
             self._check_admin('swap')
             ref = _('%s: item swap', shortage.count_id.name)
-            loss = self._inventory_location(shortage.product_id)
-            moves |= self._move_out_of_godown(shortage.warehouse_id, shortage.product_id, qty, shortage.lot_id,
-                                              loss, ref, inventory=True)
-            lot = excess._lot_for_incoming(excess.product_id)
-            moves |= self._move_into_godown(excess.warehouse_id, excess.product_id, qty, lot, ref)
-        vals = {'move_ids': [(6, 0, moves.ids)], 'picking_id': picking.id if picking else False}
+            lots_in = excess._lots_for_incoming(excess.product_id, qty, serials)
+            loss = shortage._inventory_location(shortage.product_id)
+            moves |= shortage._move_out_of_godown(shortage.warehouse_id, shortage.product_id, qty, lots,
+                                                  loss, ref, inventory=True)
+            moves |= excess._move_into_godown(excess.warehouse_id, excess.product_id, qty, lots_in, ref)
+        vals = {'move_ids': [(6, 0, moves.ids)], 'picking_id': picking.id if picking else False,
+                'lot_ids': [(6, 0, moves.move_line_ids.lot_id.ids)]}
         res = shortage._add_resolution('swap', qty, note, paired_pending_id=excess.id, **vals)
         res |= excess._add_resolution('swap', qty, note, paired_pending_id=shortage.id, **vals)
         return res
@@ -286,26 +320,33 @@ class StockCountPending(models.Model):
             raise UserError(_('No inventory adjustment location is set for %s.', product.display_name))
         return location
 
-    def _lot_for_incoming(self, product):
-        """The serial number an excess handset comes in on, created if the system never had it."""
+    def _lots_for_incoming(self, product, qty, serials):
+        """The serial numbers extra handsets come in on: one IMEI per piece, created if new."""
         self.ensure_one()
+        Lot = self.env['stock.lot']
         if product.tracking not in ('serial', 'lot'):
-            return self.env['stock.lot']
-        lot = self.lot_id
-        if lot and lot.product_id != product:
-            lot = self.env['stock.lot']
-        if lot:
-            in_stock = self.env['stock.quant'].sudo().search([
-                ('lot_id', '=', lot.id), ('quantity', '>', 0), ('location_id.usage', '=', 'internal')])
-            if in_stock:
-                raise UserError(_('IMEI %(imei)s is still in stock in %(where)s. Resolve it as Wrong godown '
-                                  'with the shortage there, or count that godown again.',
-                                  imei=lot.name, where=', '.join(in_stock.location_id.mapped('display_name'))))
-            return lot
-        if not self.serial_name:
-            raise UserError(_('%s is tracked by serial number; count it by IMEI.', product.display_name))
-        return self.env['stock.lot'].create({
-            'name': self.serial_name, 'product_id': product.id, 'company_id': self.company_id.id})
+            return Lot
+        tokens = parse_serials(serials)
+        if product.tracking == 'serial' and len(tokens) != int(qty):
+            raise UserError(_('Enter the IMEI of each of the %(qty)s extra %(item)s (%(n)s entered).',
+                              qty=int(qty), item=product.display_name, n=len(tokens)))
+        if not tokens:
+            raise UserError(_('Enter the lot number of the extra %s.', product.display_name))
+        lots = Lot
+        for token in tokens:
+            lot = Lot.search(['|', ('name', '=', token), ('imei2', '=', token),
+                              ('product_id', '=', product.id)], limit=1)
+            if lot:
+                in_stock = self.env['stock.quant'].sudo().search([
+                    ('lot_id', '=', lot.id), ('quantity', '>', 0), ('location_id.usage', '=', 'internal')])
+                if in_stock:
+                    raise UserError(_('IMEI %(imei)s is already in stock in %(where)s. If it was kept in the '
+                                      'wrong godown, resolve it as Wrong godown with the shortage there.',
+                                      imei=lot.name, where=', '.join(in_stock.location_id.mapped('display_name'))))
+            else:
+                lot = Lot.create({'name': token, 'product_id': product.id, 'company_id': self.company_id.id})
+            lots |= lot
+        return lots
 
     def _move_vals(self, product, qty, src, dest, lot, reference, **extra):
         return dict({
@@ -330,21 +371,32 @@ class StockCountPending(models.Model):
             })],
         }, **extra)
 
-    def _move_out_of_godown(self, warehouse, product, qty, lot, dest, reference, scrap=False, inventory=False):
-        """Take qty out of the godown's internal locations (where the computer has it) to dest."""
+    def _move_out_of_godown(self, warehouse, product, qty, lots, dest, reference, scrap=False, inventory=False):
+        """Take qty out of the godown's internal locations (where the computer has it) to dest.
+
+        For a phone, the IMEIs given in ``lots`` are taken; without them, the handsets that came
+        into the godown first (oldest receipt) are taken.
+        """
         self.ensure_one()
         domain = [('product_id', '=', product.id), ('quantity', '>', 0),
                   ('location_id', 'child_of', warehouse.view_location_id.id),
                   ('location_id.usage', '=', 'internal')]
-        if lot:
-            domain.append(('lot_id', '=', lot.id))
+        if lots:
+            if product.tracking == 'serial' and len(lots) != int(qty):
+                raise UserError(_('Pick %(qty)s IMEI(s) of %(item)s (%(n)s picked).',
+                                  qty=int(qty), item=product.display_name, n=len(lots)))
+            domain.append(('lot_id', 'in', lots.ids))
         quants = self.env['stock.quant'].sudo().search(domain, order='in_date, id')
+        if lots:
+            missing = lots - quants.lot_id
+            if missing:
+                raise UserError(_('IMEI %(imei)s is not in stock in %(godown)s.',
+                                  imei=', '.join(missing.mapped('name')), godown=warehouse.name))
         if product.uom_id.compare(sum(quants.mapped('quantity')), qty) < 0:
             raise UserError(_(
-                'The computer no longer has %(qty)s of %(item)s%(imei)s in %(godown)s; it may have been sold '
+                'The computer no longer has %(qty)s of %(item)s in %(godown)s; it may have been sold '
                 'or moved since the count. Count it again to replace this difference.',
-                qty=qty, item=product.display_name, imei=(' (IMEI %s)' % lot.name) if lot else '',
-                godown=warehouse.name))
+                qty=qty, item=product.display_name, godown=warehouse.name))
         vals, left = [], qty
         for quant in quants:
             if product.uom_id.compare(left, 0) <= 0:
@@ -357,11 +409,16 @@ class StockCountPending(models.Model):
         moves._action_done()
         return moves
 
-    def _move_into_godown(self, warehouse, product, qty, lot, reference):
+    def _move_into_godown(self, warehouse, product, qty, lots, reference):
         self.ensure_one()
         src = self._inventory_location(product)
-        moves = self.env['stock.move'].create(self._move_vals(
-            product, qty, src, warehouse.lot_stock_id, lot, reference, is_inventory=True))
+        if lots and product.tracking == 'serial':
+            vals = [self._move_vals(product, 1, src, warehouse.lot_stock_id, lot, reference, is_inventory=True)
+                    for lot in lots]
+        else:
+            vals = [self._move_vals(product, qty, src, warehouse.lot_stock_id, lots[:1] if lots else None,
+                                    reference, is_inventory=True)]
+        moves = self.env['stock.move'].create(vals)
         moves._action_done()
         return moves
 
@@ -381,6 +438,8 @@ class StockCountResolution(models.Model):
     note = fields.Text()
     picking_id = fields.Many2one('stock.picking', 'Explained by / corrected in')
     move_ids = fields.Many2many('stock.move', string='Stock Moves', readonly=True)
+    lot_ids = fields.Many2many('stock.lot', string='IMEIs', readonly=True,
+                               help='The handsets written off, brought in or moved by this resolution')
     paired_pending_id = fields.Many2one('stock.count.pending', 'Paired with', readonly=True)
     superseded_by_id = fields.Many2one('stock.count', 'Replaced by', readonly=True)
 

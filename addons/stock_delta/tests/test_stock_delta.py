@@ -70,15 +70,11 @@ class TestStockDelta(TransactionCase):
         return report.line_ids.filtered(lambda l: l.product_id == product and l.warehouse_id == wh)
 
     def _count(self, items, wh=None):
-        """items: {product: actual qty or list of scanned IMEIs}"""
+        """items: {product: actual pieces}"""
         count = self.env['stock.count'].create({'warehouse_id': (wh or self.wh1).id})
         for product, actual in items.items():
-            vals = {'count_id': count.id, 'product_id': product.id}
-            if isinstance(actual, list):
-                vals['scanned_serials'] = '\n'.join(actual)
-            else:
-                vals['counted_qty'] = actual
-            self.env['stock.count.line'].create(vals)
+            self.env['stock.count.line'].create({'count_id': count.id, 'product_id': product.id,
+                                                 'counted_qty': actual})
         count.action_confirm()
         return count
 
@@ -185,67 +181,94 @@ class TestStockDelta(TransactionCase):
         self.assertEqual(item.state, 'closed')
         self.assertEqual(item.resolution_ids.filtered(lambda r: r.kind == 'explained').picking_id, receipt)
 
-    def test_imei_compare_same_total(self):
-        a, b, c, d = self.imeis[:4]
-        lots = self._lots(self.phone, [a, b, c])
-        self._move(self.phone, 3, self.supplier, self.wh1.lot_stock_id, days_ago=2, lots=lots)
-        count = self._count({self.phone: [a, b, d]})
-        line = count.line_ids
-        self.assertEqual((line.computer_qty, line.counted_qty, line.difference), (3, 3, 0))
-        self.assertEqual(line.missing_serials, c)
-        self.assertEqual(line.extra_serials, d)
-        missing = count.pending_ids.filtered(lambda p: p.kind == 'shortage')
-        extra = count.pending_ids.filtered(lambda p: p.kind == 'excess')
-        self.assertEqual((missing.serial_name, missing.lot_id.name, missing.difference), (c, c, -1))
-        self.assertEqual((extra.serial_name, extra.lot_id.id, extra.difference), (d, False, 1))
-        self.assertEqual(extra.hint, 'This IMEI is not in the system')
-        missing.resolve_swap(extra, note='Box label had the wrong IMEI')
-        self.assertEqual(count.state, 'done')
-        new_lot = self.env['stock.lot'].search([('name', '=', d)])
-        self.assertEqual(self._stock(self.phone, lot=new_lot), 1)
-        self.assertEqual(self._stock(self.phone, lot=missing.lot_id), 0)
-        self.assertEqual(self._stock(self.phone), 3)
+    def _phones(self, imeis, wh=None, days_ago=2, product=None):
+        product = product or self.phone
+        lots = self._lots(product, imeis)
+        for lot in lots:
+            self._move(product, 1, self.supplier, (wh or self.wh1).lot_stock_id, days_ago=days_ago, lots=lot)
+        return lots
 
-    def test_imei_scanned_by_imei2_and_variant_swap(self):
-        a, b, a2 = self.imeis[4], self.imeis[5], self.imeis[6]
-        lot_a = self._lots(self.phone, [a])
-        lot_a.imei2 = a2
-        lot_b = self._lots(self.phone128, [b])
-        self._move(self.phone, 1, self.supplier, self.wh1.lot_stock_id, days_ago=2, lots=lot_a)
-        self._move(self.phone128, 1, self.supplier, self.wh1.lot_stock_id, days_ago=2, lots=lot_b)
-        # sold "the 256GB" by mistake: the 128GB left the shop
-        self._move(self.phone128, 1, self.wh1.lot_stock_id, self.customer, days_ago=1, lots=lot_b)
-        self.assertFalse(self._count({self.phone: [a2]}).pending_ids, 'IMEI 2 finds the handset')
-        # now the 256GB is really gone and a 128GB we "sold" is on the shelf
-        count = self._count({self.phone: [b]})
-        extra = count.pending_ids.filtered(lambda p: p.kind == 'excess')
+    def _quant_lots(self, product, wh):
+        return self.env['stock.quant'].search([
+            ('product_id', '=', product.id), ('quantity', '>', 0),
+            ('location_id', 'child_of', wh.view_location_id.id)]).lot_id
+
+    def test_phones_counted_in_pieces_and_written_off(self):
+        a = self._phones(self.imeis[:1], days_ago=5)
+        b, c = self._phones(self.imeis[1:3], days_ago=2)
+        count = self._count({self.phone: 2})
+        item = count.pending_ids
+        self.assertEqual((item.computer_qty, item.counted_qty, item.difference), (3, 2, -1))
+        self.assertTrue(item.is_serial)
+        self.assertEqual(self._stock(self.phone), 3, 'counting changes nothing')
+        res = item.resolve_write_off()
+        self.assertEqual(res.lot_ids, a, 'without a pick, the handset received longest ago goes')
+        self.assertEqual(self._quant_lots(self.phone, self.wh1), b | c)
+        item2 = self._count({self.phone: 1}).pending_ids
+        with self.assertRaises(UserError):
+            item2.resolve_write_off(lots=b | c)
+        res = item2.resolve_write_off(lots=c)
+        self.assertEqual(res.lot_ids, c)
+        self.assertEqual(self._quant_lots(self.phone, self.wh1), b)
+
+    def test_phone_excess_accepted_with_imeis(self):
+        self._phones(self.imeis[:1])
+        elsewhere = self._phones(self.imeis[1:2], wh=self.wh2)
+        item = self._count({self.phone: 3}).pending_ids
+        self.assertEqual(item.difference, 2)
+        with self.assertRaises(UserError):
+            item.resolve_accept(serials=self.imeis[2])
+        with self.assertRaises(UserError):
+            item.resolve_accept(serials='%s\n%s' % (self.imeis[2], elsewhere.name))
+        self.assertEqual(self._stock(self.phone), 1, 'a refused accept moves nothing')
+        res = item.resolve_accept(serials='%s, %s' % (self.imeis[2], self.imeis[3]))
+        self.assertEqual(set(res.lot_ids.mapped('name')), set(self.imeis[2:4]))
+        self.assertEqual(self._stock(self.phone), 3)
+        self.assertEqual(item.state, 'closed')
+
+    def test_variant_swap(self):
+        a = self._phones(self.imeis[4:5])
+        b = self._phones(self.imeis[5:6], product=self.phone128)
+        # the 128GB was billed and delivered; the 256GB actually left the shop
+        self._move(self.phone128, 1, self.wh1.lot_stock_id, self.customer, days_ago=1, lots=b)
+        count = self._count({self.phone: 0, self.phone128: 1})
         missing = count.pending_ids.filtered(lambda p: p.kind == 'shortage')
-        self.assertEqual(extra.product_id, self.phone128, 'an extra IMEI is booked on its own item')
-        self.assertIn('sold', extra.hint)
-        self.assertEqual(missing.lot_id, lot_a)
+        extra = count.pending_ids.filtered(lambda p: p.kind == 'excess')
+        self.assertEqual((missing.product_id, extra.product_id), (self.phone, self.phone128))
         delivery = self.env['stock.picking'].create({
             'picking_type_id': self.wh1.out_type_id.id, 'location_id': self.wh1.lot_stock_id.id,
             'location_dest_id': self.customer.id})
-        missing.resolve_swap(extra, picking=delivery, note='Sale corrected to the 256GB')
+        missing.resolve_swap(extra, picking=delivery, note='Sale to be corrected to the 256GB')
         self.assertEqual((missing.state, extra.state), ('closed', 'closed'))
         self.assertFalse(missing.resolution_ids.move_ids, 'with the corrected entry nothing moves')
+        # same again, adjusted in stock: the 256GB out, the 128GB in on its IMEI
+        count = self._count({self.phone: 0, self.phone128: 1})
+        missing = count.pending_ids.filtered(lambda p: p.kind == 'shortage')
+        extra = count.pending_ids.filtered(lambda p: p.kind == 'excess')
+        with self.assertRaises(UserError):
+            missing.resolve_swap(extra)
+        res = missing.resolve_swap(extra, serials=b.name)
+        self.assertEqual(res.lot_ids, a | b)
+        self.assertEqual(self._quant_lots(self.phone128, self.wh1), b)
+        self.assertFalse(self._quant_lots(self.phone, self.wh1))
 
     def test_wrong_godown_transfer(self):
-        e = self.imeis[7]
-        lot = self._lots(self.phone, [e])
-        self._move(self.phone, 1, self.supplier, self.wh2.lot_stock_id, days_ago=2, lots=lot)
-        extra = self._count({self.phone: [e]}, wh=self.wh1).pending_ids
-        self.assertIn('Godown 2', extra.hint)
-        with self.assertRaises(UserError):
-            extra.resolve_accept()
-        missing = self._count({self.phone: []}, wh=self.wh2).pending_ids
-        self.assertEqual(missing.difference, -1)
+        e, f = self._phones(self.imeis[7:9], wh=self.wh2)
+        extra = self._count({self.phone: 1}, wh=self.wh1).pending_ids
+        missing = self._count({self.phone: 1}, wh=self.wh2).pending_ids
+        self.assertEqual((extra.difference, missing.difference), (1, -1))
         clerk = new_test_user(self.env, 'clerk2', groups='stock.group_stock_user')
-        res = missing.with_user(clerk).resolve_transfer(extra.with_user(clerk))
-        self.assertEqual(self._stock(self.phone, self.wh1, lot), 1)
-        self.assertEqual(self._stock(self.phone, self.wh2, lot), 0)
-        self.assertEqual(len(res.move_ids), 1)
+        res = missing.with_user(clerk).resolve_transfer(extra.with_user(clerk), lots=f)
+        self.assertEqual(res.lot_ids, f)
+        self.assertEqual(self._quant_lots(self.phone, self.wh1), f)
+        self.assertEqual(self._quant_lots(self.phone, self.wh2), e)
         self.assertEqual((missing.state, extra.state), ('closed', 'closed'))
+        # accessories: no IMEIs at all
+        self._move(self.charger, 3, self.supplier, self.wh2.lot_stock_id, days_ago=2)
+        extra = self._count({self.charger: 2}, wh=self.wh1).pending_ids
+        missing = self._count({self.charger: 1}, wh=self.wh2).pending_ids
+        extra.resolve_transfer(missing)
+        self.assertEqual((self._stock(self.charger, self.wh1), self._stock(self.charger, self.wh2)), (2, 1))
 
     def test_recount_replaces_open_items(self):
         self._accessories()
@@ -315,15 +338,16 @@ class TestStockDelta(TransactionCase):
         self.assertTrue(attachment.raw.content.startswith(b'PK'))
 
     def test_resolve_wizard(self):
-        e = self.imeis[8]
-        lot = self._lots(self.phone, [e])
-        self._move(self.phone, 1, self.supplier, self.wh2.lot_stock_id, days_ago=2, lots=lot)
-        extra = self._count({self.phone: [e]}, wh=self.wh1).pending_ids
-        missing = self._count({self.phone: []}, wh=self.wh2).pending_ids
+        lot = self._phones(self.imeis[9:10], wh=self.wh2)
+        extra = self._count({self.phone: 1}, wh=self.wh1).pending_ids
+        missing = self._count({self.phone: 0}, wh=self.wh2).pending_ids
         wizard = self.env['stock.count.resolve'].with_context(
             default_pending_ids=(extra | missing).ids).create({})
         self.assertEqual(wizard.kind, 'transfer', 'two godowns, same item: a transfer')
+        self.assertTrue(wizard.show_lots)
+        self.assertEqual(wizard.available_lot_ids, lot)
         wizard.action_apply()
+        self.assertEqual(self._quant_lots(self.phone, self.wh1), lot)
         self.assertEqual((missing.state, extra.state), ('closed', 'closed'))
         self._accessories()
         item = self._count({self.charger: 7}).pending_ids

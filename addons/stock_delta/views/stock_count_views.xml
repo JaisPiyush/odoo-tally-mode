@@ -44,43 +44,18 @@
                     <notebook>
                         <page string="Counted Items" name="lines">
                             <p class="text-muted" invisible="state != 'draft'">
-                                Enter only the items that differ. For phones, scan every IMEI found on the shelf
-                                for that model (IMEI 1 or IMEI 2); missing and extra IMEIs both show, even when
-                                the totals match. Difference = actual - computer.
+                                Enter only the items that differ, as pieces. Difference = actual - computer.
                             </p>
                             <field name="line_ids" readonly="state != 'draft'">
                                 <list editable="bottom" decoration-danger="difference &lt; 0" decoration-info="difference &gt; 0">
                                     <field name="product_id" options="{'no_create': True}"/>
-                                    <field name="is_serial" column_invisible="1"/>
                                     <field name="computer_qty"/>
-                                    <field name="counted_qty" readonly="is_serial"/>
+                                    <field name="counted_qty"/>
                                     <field name="difference"/>
-                                    <field name="scanned_serials" invisible="not is_serial" optional="show"/>
-                                    <field name="missing_serials" invisible="not is_serial" optional="show"/>
-                                    <field name="extra_serials" invisible="not is_serial" optional="show"/>
                                     <field name="uom_id" optional="hide"/>
                                     <button name="action_fill_computer" type="object" icon="fa-clone"
                                             title="Fill with the computer stock" column_invisible="parent.state != 'draft'"/>
                                 </list>
-                                <form>
-                                    <group>
-                                        <group>
-                                            <field name="product_id" options="{'no_create': True}"/>
-                                            <field name="is_serial" invisible="1"/>
-                                            <field name="computer_qty"/>
-                                            <field name="counted_qty" readonly="is_serial"/>
-                                            <field name="difference"/>
-                                        </group>
-                                    </group>
-                                    <group invisible="not is_serial">
-                                        <group><field name="scanned_serials" placeholder="Scan IMEIs, one per line"/></group>
-                                        <group>
-                                            <field name="computer_serials"/>
-                                            <field name="missing_serials"/>
-                                            <field name="extra_serials"/>
-                                        </group>
-                                    </group>
-                                </form>
                             </field>
                         </page>
                         <page string="Differences" name="pending" invisible="state == 'draft'">
@@ -88,7 +63,6 @@
                                 <list decoration-danger="difference &lt; 0" decoration-info="difference &gt; 0"
                                       decoration-muted="state != 'open'">
                                     <field name="product_id"/>
-                                    <field name="serial_name"/>
                                     <field name="computer_qty"/>
                                     <field name="counted_qty"/>
                                     <field name="difference"/>

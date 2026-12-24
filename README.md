@@ -152,11 +152,10 @@ filters (with pending, shortage, excess, handsets, sold, purchased, negative clo
 (godown, stock group, item); **Export to Excel** downloads the sheet. Moves between shelves of the same
 godown don't count; moves between godowns show as other inward and outward.
 
-A **Stock Adjustment Record** (SAR) is a count of one godown. Enter only the items that differ
-(**Count Selected Items** on the report prefills the computer stock, so you only edit what's different).
-Difference = actual − computer, with the computer stock taken at the count time from validated moves.
-Phones are compared IMEI by IMEI: scan every IMEI on the shelf for that model (IMEI 1 or 2) and the
-record shows missing and extra IMEIs even when the totals match. Receipts and deliveries planned up to
+A **Stock Adjustment Record** (SAR) is a count of one godown, in pieces per item (phones too: no
+IMEI scanning at count time). Enter only the items that differ (**Count Selected Items** on the report
+prefills the computer stock, so you only edit what's different). Difference = actual − computer, with
+the computer stock taken at the count time from validated moves. Receipts and deliveries planned up to
 the count time but not validated are listed on the record, because they cause false differences.
 Confirming the record opens one **pending item** per difference and changes nothing in stock on hand.
 
@@ -166,10 +165,15 @@ Pending items close only by a resolution, and every resolution is kept as histor
 |---|---|---|
 | Found | A shortage turned up (e.g. it was in another cabinet) | No change |
 | Explained by an entry | A late or corrected receipt, delivery or return explains it (link the transfer, or write a note) | No change |
-| Written off | A shortage is lost | Scraps it (that exact IMEI) to *Stock Count Write-off*, dated that day; with real-time valuation the value goes to the stock loss account in Inventory settings. Inventory admins only |
-| Accepted excess | An excess is real stock | Positive inventory adjustment (creates the IMEI if the system never had it). Inventory admins only |
-| Wrong godown | A shortage in one godown and the same item (same IMEI) in excess in another | One internal transfer between the two |
-| Item swap | A shortage and an excess of different items or IMEIs in one godown (e.g. 128GB sold as 256GB) | With the corrected entry linked: no change. Without: both adjusted at once. Inventory admins only |
+| Written off | A shortage is lost | Scraps it to *Stock Count Write-off*, dated that day; with real-time valuation the value goes to the stock loss account in Inventory settings. Inventory admins only |
+| Accepted excess | An excess is real stock | Positive inventory adjustment. Inventory admins only |
+| Wrong godown | A shortage in one godown and an excess of the same item in another | One internal transfer between the two |
+| Item swap | A shortage of one item and an excess of another in one godown (e.g. 128GB sold as 256GB) | With the corrected entry linked: no change. Without: both adjusted at once. Inventory admins only |
+
+IMEIs come in only when a resolution really moves phones. For handsets going out (write-off, wrong
+godown, swap) you can pick the IMEIs in the Resolve popup; if you leave it empty, the handsets received
+longest ago in that godown are taken. For handsets coming in (accepted excess, swap) you scan one IMEI
+per extra piece; a new IMEI is created, one already in stock elsewhere is refused (use Wrong godown).
 
 Part of a difference can be resolved and the rest left pending. Counting the same item in the same
 godown again replaces its older open items ("Replaced by recount"), so nothing is counted twice.

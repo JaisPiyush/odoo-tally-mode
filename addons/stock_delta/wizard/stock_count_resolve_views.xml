@@ -12,7 +12,6 @@
                     <list>
                         <field name="warehouse_id"/>
                         <field name="product_id"/>
-                        <field name="serial_name"/>
                         <field name="kind"/>
                         <field name="open_qty"/>
                         <field name="hint"/>
@@ -26,6 +25,12 @@
                     <field name="qty" invisible="pending_count != 1 or kind in ('transfer', 'swap')"/>
                     <field name="picking_id" invisible="kind not in ('explained', 'swap')"
                            placeholder="Optional for a swap: the corrected sale or purchase delivery"/>
+                    <field name="show_lots" invisible="1"/>
+                    <field name="show_serials" invisible="1"/>
+                    <field name="available_lot_ids" invisible="1"/>
+                    <field name="lot_ids" widget="many2many_tags" invisible="not show_lots"
+                           options="{'no_create': True}" placeholder="Empty: the handsets received longest ago"/>
+                    <field name="serials" invisible="not show_serials" placeholder="One IMEI per line"/>
                     <field name="note"/>
                 </group>
                 <footer>
