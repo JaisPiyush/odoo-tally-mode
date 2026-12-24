@@ -1,1 +1,123 @@
-# odoo-tally-mode
+# Odoo Tally Mode
+
+TallyPrime's way of working (Gateway, single-letter menus, F-key vouchers, Enter to move on,
+Ctrl+A to accept, Esc to go back, drill-down reports) on top of standard **Odoo 20 Community**
+with the free **Cybrosys accounting kit**, for a phone distribution store.
+
+Tally mode is only a keyboard-first screen layer. Everything it saves is an ordinary Odoo
+record: sale and purchase orders, deliveries and receipts with the exact IMEIs, invoices,
+bills, credit notes and journal entries. Odoo's own screens, the accounting kit's reports and
+future upgrades keep working on the same data. Godowns are Odoo warehouses, stock groups are
+product categories, price levels are price lists, IMEIs are Odoo serial numbers.
+
+## What's in the repo
+
+| Path | What it is |
+|---|---|
+| `addons/tally_mode` | The Tally-mode app: screens, voucher engine, reports, Excel export, voucher lock, hidden ledgers |
+| `addons/phone_trade` | IMEI 1 / IMEI 2 on Odoo serial numbers, Luhn check, duplicate check, warranty dates |
+| `addons/tally_store` | One module that installs everything the store needs (Indian accounting, inventory, sales, purchase, POS, accounting kit, the two add-ons above) |
+| `vendor/` | Cybrosys `base_accounting_kit` 20.0.4 and `qifparse`, copied so the image builds offline (see `vendor/VENDORED.md`) |
+| `Dockerfile`, `docker-compose.yml`, `config/odoo.conf` | Odoo 20 + PostgreSQL 16 |
+| `scripts/` | `new-db.sh` (fresh store database), `test.sh` (server tests) |
+| `tests/ui` | Keyboard test that drives Tally mode in Odoo's real web client |
+
+## Run it
+
+```bash
+docker compose build
+scripts/new-db.sh store            # database "store" on the Indian chart (GST taxes), tally_store installed
+docker compose up -d
+```
+
+Open http://localhost:8069, sign in as `admin` / `admin` (change it at once), and click **Tally**
+in the app menu. Tally mode opens full screen on the Gateway of Tally.
+
+Before hosting it anywhere reachable: set a strong `admin_passwd` in `config/odoo.conf`, put
+Nginx with HTTPS in front (`proxy_mode` is already on), set `list_db = False` once the database
+exists, and back up the `db-data` and `odoo-data` volumes. The `./addons` bind mount in
+`docker-compose.yml` is for development; remove it in production so the image's copy is used.
+
+## Keys
+
+| Where | Key | Does |
+|---|---|---|
+| Anywhere | Alt+G | Go To: type to find any report, voucher or master |
+| | Esc | Back one screen |
+| | Ctrl+Q | Leave Tally mode (back to Odoo) |
+| | F4 F5 F6 F7 F8 F9 | Contra, Payment, Receipt, Journal, Sales, Purchase |
+| | Alt+F6 / Alt+F5 | Credit Note / Debit Note |
+| Gateway | C A V D B P T S O I Q | Create, Alter, Vouchers, Day Book, Balance Sheet, Profit & Loss, Trial Balance, Stock Summary, Outstandings, IMEI Enquiry, Quit |
+| Voucher | Enter | Accept the field and move on (Backspace on an empty field steps back) |
+| | Up / Down | Move in the list of values on the right |
+| | Alt+C | Create the master you are choosing (party, ledger, item, godown) in a popup |
+| | F2 | Change the voucher date |
+| | Ctrl+H | Item Invoice / Accounting Invoice mode (Sales, Purchase, Credit Note, Debit Note) |
+| | Ctrl+A | Accept (save) the voucher and open a fresh one |
+| | Esc | Close a popup, or quit the voucher (asks Y/N if anything was typed) |
+| Reports | Enter | Drill down: group → ledger → party → voucher; on a voucher, alter it in Odoo |
+| | F2 | Change the period |
+| | Alt+F1 | Detailed view (opening, debit, credit) |
+| | Alt+E | Export to Excel |
+
+Some browser keys (Ctrl+W, Ctrl+T, Ctrl+N) can't be captured in a normal tab. Install Odoo as
+a browser app or run it in a kiosk window for daily use.
+
+## How vouchers are stored
+
+| Tally voucher | Odoo records |
+|---|---|
+| Purchase (F9) with items | Purchase order → receipt with the IMEIs scanned (IMEI 2 optional) → vendor bill, posted |
+| Sales (F8) with items | Sales order → delivery of the exact IMEIs scanned → customer invoice, posted |
+| Credit Note (Alt+F6) with items | Return receipt from the customer with the IMEIs → customer credit note |
+| Debit Note (Alt+F5) with items | Return to the supplier with the IMEIs → vendor credit note |
+| Credit / Debit Note in Accounting Invoice mode | Credit note on ledgers only (brand schemes, price drops). A credit note picked against a Sundry Creditor is recorded as a vendor credit note |
+| Receipt (F6), Payment (F5), Contra (F4) | Journal entry in the Receipt / Payment / Contra journal, cash or bank on one side |
+| Journal (F7) | Journal entry in the Miscellaneous journal |
+
+Bill-wise details (Agst Ref, New Ref, Advance, On Account) split the party's line per bill and
+reconcile it with the chosen open invoice or bill, so the bills show as paid in Odoo too.
+Each voucher type keeps its own numbering. IMEIs are checked as they are scanned: 15 digits,
+Luhn check digit, not already in the database, and in stock in the chosen godown for a sale.
+
+## Controls
+
+- **Voucher lock:** users who aren't *Tally Mode / Administrator* can't alter, cancel, delete or
+  reset to draft a voucher dated before today, and can't post a new back-dated voucher. Both
+  switches are in Invoicing settings under *Tally Mode*. The lock applies in Odoo's own screens too.
+- **Hidden ledgers:** on a user's form, tab *Hidden Ledgers*, pick accounts and parties. They then
+  never show for that user: not in lists, searches, pick lists or Tally reports.
+- **Excel export:** Alt+E on any report downloads it as .xlsx for the CA.
+
+## Reports
+
+Balance Sheet, Profit & Loss A/c, Trial Balance with group drill-down (Tally's primary groups,
+derived from Odoo's account types, with Sundry Debtors and Creditors showing each party as a
+ledger), Ledger vouchers, Day Book, Bills Receivable and Payable, Stock Summary with drill into
+the IMEIs in stock, and IMEI Enquiry (where a handset came from, where it went, warranty end).
+The Cybrosys kit's own reports (General Ledger, Partner Ledger, Ageing, Cash Book, Bank Book)
+stay available in Odoo's Invoicing menu.
+
+## Tests
+
+```bash
+scripts/test.sh                    # Python tests: IMEI checks, every voucher type, lock, hidden ledgers, reports, Excel
+```
+
+The keyboard test needs a running server with a database `t2` (admin/admin):
+
+```bash
+cd tests/ui && npm install && npm test
+```
+
+It enters a purchase with two IMEIs, a sale found by IMEI 2, a receipt against the invoice
+(bill-wise), a journal and a credit note, all by keyboard, then walks the Day Book, Balance
+Sheet, Profit & Loss, Stock Summary → IMEIs → IMEI Enquiry, the F2 period and Go To.
+
+## Not built yet
+
+- POS customizations: POS works with Odoo's own serial-number prompt; the store's specific POS
+  changes still need to be listed.
+- Moving masters, opening balances and stock from Tally (the import script in the build plan).
+- A Tally-style invoice print layout (Odoo's standard GST invoice prints today).
+- GST returns and e-invoicing are out of scope: the CA files from the Excel exports.

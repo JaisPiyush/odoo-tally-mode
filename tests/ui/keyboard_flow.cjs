@@ -109,12 +109,43 @@ function luhn(body) {
     const rcptMsg = doc.querySelector(".o_tally_saved, .o_tally_message")?.textContent || "";
     check(rcptMsg.includes("saved"), "Ctrl+A saves the receipt: " + rcptMsg);
 
+    // Journal (F7): Dr expense, Cr cash, Dr/Cr typed as d / c
+    await key("F7"); await sleep(500);
+    await key("Enter"); // ref
+    await type("d"); await sleep(300); // Dr
+    await type("Expenses"); await sleep(500); await key("Enter");
+    await type("250"); await key("Enter"); await sleep(400);
+    dump("journal second row");
+    await key("Enter"); await sleep(200); // Dr/Cr of 2nd row already Cr
+    await type("Cash"); await sleep(500); await key("Enter");
+    await key("Enter"); await sleep(300); // amount prefilled 250
+    await key("A", { ctrlKey: true }); await sleep(1500);
+    const jvMsg = doc.querySelector(".o_tally_saved, .o_tally_message")?.textContent || "";
+    check(jvMsg.includes("saved"), "Ctrl+A saves the journal: " + jvMsg);
+
+    // Credit Note (Alt+F6): the retailer returns the phone
+    await key("F6", { altKey: true }); await sleep(500);
+    check(doc.querySelector(".o_tally_vtype_name").textContent === "Credit Note", "Alt+F6 opens Credit Note");
+    await key("Enter");
+    await type(`Retailer ${stamp}`); await sleep(500); await key("Enter");
+    await type(`Phone ${stamp}`); await sleep(500); await key("Enter");
+    await type("1"); await key("Enter");
+    await waitFor(".o_tally_popup");
+    await type(imeis[0]); await key("Enter"); await sleep(600);
+    check(!doc.querySelector(".o_tally_popup"), "credit note accepts the sold IMEI");
+    await type("15000"); await key("Enter"); await sleep(300);
+    await key("Enter"); await key("Enter");
+    await key("A", { ctrlKey: true }); await sleep(2000);
+    const cnMsg = doc.querySelector(".o_tally_saved, .o_tally_message")?.textContent || "";
+    check(cnMsg.includes("saved"), "Ctrl+A saves the credit note: " + cnMsg);
+
+    // Esc with nothing typed leaves the voucher screen
     // Esc to Gateway, Day Book
     await key("Escape"); await sleep(300);
     await waitFor(".o_tally_gateway");
     await key("D"); await waitFor(".o_tally_report_table"); await sleep(500);
     const day = screenText();
-    check(day.includes("Purchase") && day.includes("Sales") && day.includes("Receipt"), "Day Book lists the three vouchers");
+    check(["Purchase", "Sales", "Receipt", "Journal", "Credit Note"].every((t) => day.includes(t)), "Day Book lists all five vouchers");
     await key("Enter"); await sleep(800);
     check(screenText().includes("alter this voucher"), "Enter on a Day Book row opens the voucher");
     await key("Escape"); await key("Escape"); await sleep(300);
@@ -138,6 +169,17 @@ function luhn(body) {
     await key("Enter"); await sleep(800);
     check(screenText().includes("History") || screenText().includes("In stock at"), "Enter on an IMEI opens IMEI Enquiry");
     for (let i = 0; i < 3; i++) await key("Escape");
+
+    // F2 period on Trial Balance
+    await key("T"); await waitFor(".o_tally_report_table"); await sleep(400);
+    await key("F2"); await sleep(300);
+    check(!!doc.querySelector(".o_tally_period_popup"), "F2 opens the period popup");
+    await type("1-4-2026"); await key("Enter"); await sleep(200);
+    await type("31-3-2027"); await key("Enter"); await sleep(800);
+    check(screenText().includes("01-Apr-26 to 31-Mar-27"), "period changes to the financial year");
+    await key("F1", { altKey: true }); await sleep(300);
+    check(screenText().includes("Opening"), "Alt+F1 shows the detailed columns");
+    await key("Escape"); await sleep(300);
 
     // Go To
     await key("G", { altKey: true }); await sleep(300);

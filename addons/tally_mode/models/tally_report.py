@@ -294,6 +294,9 @@ class TallyReport(models.AbstractModel):
     def _particulars(self, move, skip_account_ids=()):
         if move.partner_id:
             return move.partner_id.name
+        partners = move.line_ids.partner_id
+        if partners:
+            return partners[0].name
         names = [l.account_id.name for l in move.line_ids
                  if l.account_id.id not in skip_account_ids and l.display_type not in ('line_section', 'line_note')]
         return names[0] if names else ''
