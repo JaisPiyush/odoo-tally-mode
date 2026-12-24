@@ -1,0 +1,7 @@
+{
+  "name": "tally-mode-ui-tests",
+  "private": true,
+  "description": "Drives Tally mode by keyboard in Odoo's real web client (jsdom), against a running server on localhost:8069 with database t2 and admin/admin.",
+  "scripts": { "test": "node keyboard_flow.cjs" },
+  "dependencies": { "fake-indexeddb": "^6.0.0", "jsdom": "^24.0.0" }
+}

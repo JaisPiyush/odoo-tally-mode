@@ -1,0 +1,152 @@
+// Tally mode look: a calm, high-contrast screen built for the keyboard.
+// Not a copy of TallyPrime's visuals, only its layout: work area, right-hand key bar, top bar.
+
+$tally-bg: #f6f4ec;
+$tally-panel: #ffffff;
+$tally-ink: #1d2b2a;
+$tally-muted: #6b7774;
+$tally-accent: #1f5e5b;
+$tally-active: #ffe58a;
+$tally-line: #d8d3c4;
+
+.o_tally_app {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: $tally-bg;
+    color: $tally-ink;
+    font-size: 14px;
+
+    .o_num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .o_tally_muted { color: $tally-muted; font-size: 12px; margin-left: 6px; }
+    .o_tally_ok { color: #1c7c3c; }
+    .o_tally_bad { color: #b3261e; }
+}
+
+.o_tally_topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 14px;
+    background: $tally-accent;
+    color: #fff;
+    .o_tally_brand { font-weight: 700; letter-spacing: .5px; }
+    .o_tally_title { flex: 1; text-align: center; font-weight: 600; }
+    .o_tally_company { opacity: .9; }
+}
+
+.o_tally_body { flex: 1; display: flex; min-height: 0; }
+.o_tally_screen { flex: 1; min-width: 0; overflow: auto; padding: 12px 16px; position: relative; }
+
+.o_tally_buttons {
+    width: 190px;
+    border-left: 1px solid $tally-line;
+    background: #ece8da;
+    overflow: auto;
+    padding: 6px 0;
+    .o_tally_button { display: flex; gap: 8px; padding: 3px 10px; font-size: 12px; }
+    .o_tally_key { min-width: 54px; font-weight: 700; color: $tally-accent; }
+}
+
+.o_tally_input {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    padding: 2px 4px;
+    font: inherit;
+    color: inherit;
+    outline: none;
+    &.o_tally_focus, &:focus { background: $tally-active; border-bottom-color: $tally-accent; }
+}
+
+.o_tally_active { background: $tally-active !important; }
+
+// Gateway
+.o_tally_gateway { display: flex; justify-content: center; padding-top: 30px; }
+.o_tally_gateway_box {
+    min-width: 320px;
+    background: $tally-panel;
+    border: 1px solid $tally-line;
+    padding: 10px 0 14px;
+    .o_tally_gateway_title { text-align: center; font-weight: 700; color: $tally-accent; padding-bottom: 8px; border-bottom: 1px solid $tally-line; }
+    .o_tally_gateway_section { padding: 10px 24px 2px; font-size: 12px; text-transform: uppercase; color: $tally-muted; }
+    .o_tally_gateway_item { padding: 3px 40px; cursor: pointer; }
+    .o_tally_hot { display: inline-block; width: 18px; font-weight: 700; color: $tally-accent; }
+}
+
+// Voucher
+.o_tally_voucher { display: flex; gap: 14px; height: 100%; }
+.o_tally_voucher_main { flex: 1; min-width: 0; background: $tally-panel; border: 1px solid $tally-line; padding: 10px 14px; }
+.o_tally_voucher_head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.o_tally_vtype_name { font-weight: 700; color: $tally-accent; margin-right: 10px; }
+.o_tally_mode_tag { margin-left: 10px; font-size: 12px; padding: 1px 6px; border: 1px solid $tally-line; }
+.o_tally_vdate { width: 130px; }
+.o_tally_row {
+    display: flex; align-items: center; gap: 10px; padding: 2px 0;
+    label { width: 170px; flex-shrink: 0; margin: 0; }
+    .o_tally_input { max-width: 420px; }
+}
+.o_tally_lines {
+    width: 100%; margin-top: 10px; border-collapse: collapse;
+    th { border-bottom: 1px solid $tally-line; font-weight: 600; padding: 3px 4px; }
+    td { padding: 1px 4px; vertical-align: top; }
+    .o_tally_drcr { width: 60px; }
+    td.o_num .o_tally_input { text-align: right; }
+}
+.o_tally_imeis, .o_tally_bills { padding: 0 4px 4px 12px; font-size: 12px; color: $tally-muted; }
+.o_tally_imei_chip { display: inline-block; margin: 1px 6px 1px 0; }
+.o_tally_total { display: flex; justify-content: space-between; border-top: 1px solid $tally-line; margin-top: 8px; padding-top: 4px; font-weight: 700; }
+.o_tally_narration { margin-top: 10px; }
+.o_tally_message { margin-top: 8px; color: #b3261e; }
+.o_tally_saved { margin-top: 8px; color: #1c7c3c; }
+
+.o_tally_side { width: 330px; flex-shrink: 0; }
+.o_tally_picklist {
+    background: $tally-panel; border: 1px solid $tally-line; max-height: 100%; display: flex; flex-direction: column;
+    .o_tally_picklist_title { background: $tally-accent; color: #fff; padding: 4px 8px; font-weight: 600; }
+    .o_tally_picklist_create { font-size: 12px; color: $tally-muted; padding: 2px 8px; border-bottom: 1px solid $tally-line; }
+    .o_tally_picklist_body { overflow: auto; }
+}
+.o_tally_option {
+    display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px; cursor: pointer;
+    &.o_tally_end { font-style: italic; }
+}
+
+.o_tally_popup {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+    min-width: 460px; max-width: 90%; max-height: 80%; overflow: auto;
+    background: $tally-panel; border: 2px solid $tally-accent; padding: 10px 14px; z-index: 5;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+    .o_tally_popup_title { font-weight: 700; color: $tally-accent; margin-bottom: 6px; }
+    .o_tally_inline_pick { margin-top: 8px; outline: none; }
+}
+.o_tally_confirm { text-align: center; outline: none; }
+
+.o_tally_goto {
+    position: absolute; top: 70px; left: 50%; transform: translateX(-50%); width: 420px; max-height: 70%;
+    display: flex; flex-direction: column; background: $tally-panel; border: 2px solid $tally-accent; padding: 8px; z-index: 10;
+    .o_tally_picklist_body { overflow: auto; margin-top: 6px; }
+}
+
+// Reports
+.o_tally_report { outline: none; background: $tally-panel; border: 1px solid $tally-line; padding: 10px 14px; min-height: 100%; }
+.o_tally_report_head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.o_tally_report_title { font-weight: 700; color: $tally-accent; }
+.o_tally_period { margin-left: auto; color: $tally-muted; }
+.o_tally_report_table {
+    width: 100%; border-collapse: collapse;
+    th { border-bottom: 1px solid $tally-line; padding: 3px 6px; font-weight: 600; }
+    td { padding: 2px 6px; }
+    tbody tr { cursor: pointer; }
+    tfoot td { border-top: 1px solid $tally-line; font-weight: 700; }
+    .o_tally_group td { font-weight: 600; }
+    .o_tally_indent { padding-left: 24px; }
+}
+.o_tally_two_sides { display: flex; gap: 16px; > table { flex: 1; } }
+.o_tally_imei_card { border: 1px solid $tally-line; padding: 8px 10px; margin: 8px 0; line-height: 1.6; }

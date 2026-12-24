@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="tally_mode.GatewayScreen">
+        <div class="o_tally_gateway">
+            <div class="o_tally_gateway_box">
+                <div class="o_tally_gateway_title" t-out="this.menu.title"/>
+                <t t-foreach="this.menu.sections" t-as="section" t-key="section_index">
+                    <div class="o_tally_gateway_section" t-if="section.title" t-out="section.title"/>
+                    <t t-foreach="section.items" t-as="item" t-key="item.label">
+                        <div class="o_tally_gateway_item" t-att-class="{ 'o_tally_active': this.isActive(item) }"
+                             t-on-click="() => this.run(item)">
+                            <span class="o_tally_hot" t-out="item.letter"/>
+                            <span t-out="item.label"/>
+                        </div>
+                    </t>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

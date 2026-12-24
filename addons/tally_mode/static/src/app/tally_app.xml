@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="tally_mode.App">
+        <div class="o_tally_app">
+            <div class="o_tally_topbar">
+                <span class="o_tally_brand">Tally mode</span>
+                <span class="o_tally_title" t-out="this.state.title"/>
+                <span class="o_tally_company" t-if="this.state.info">
+                    <t t-out="this.state.info.company"/> · <t t-out="this.fmtDate(this.state.info.today)"/>
+                </span>
+            </div>
+            <div class="o_tally_body" t-if="this.state.info">
+                <div class="o_tally_screen">
+                    <t t-set="screen" t-value="this.current"/>
+                    <GatewayScreen t-if="screen.kind === 'gateway'" t-key="screen.id" app="this" screen="screen"/>
+                    <VoucherScreen t-elif="screen.kind === 'voucher'" t-key="screen.id" app="this" screen="screen"/>
+                    <ReportScreen t-else="" t-key="screen.id" app="this" screen="screen"/>
+                </div>
+                <div class="o_tally_buttons">
+                    <t t-foreach="this.buttons" t-as="b" t-key="b.key">
+                        <div class="o_tally_button"><span class="o_tally_key" t-out="b.key"/><span t-out="b.label"/></div>
+                    </t>
+                </div>
+            </div>
+            <div class="o_tally_goto" t-if="this.state.goto">
+                <div class="o_tally_popup_title">Go To</div>
+                <input type="text" class="o_tally_input o_tally_focus" t-ref="this.gotoInput"
+                       autocomplete="off" t-att-value="this.state.goto.query" t-on-input="this.onGotoInput"/>
+                <div class="o_tally_picklist_body">
+                    <t t-foreach="this.gotoOptions" t-as="d" t-key="d.label">
+                        <div class="o_tally_option" t-att-class="{ 'o_tally_active': d_index === this.state.goto.index }"
+                             t-on-mousedown.prevent="() => this.chooseGoto(d)">
+                            <span t-out="d.label"/>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

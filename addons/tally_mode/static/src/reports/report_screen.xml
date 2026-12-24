@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="tally_mode.ReportScreen">
+        <div class="o_tally_report" t-ref="this.root" tabindex="-1" data-autofocus="">
+            <t t-set="d" t-value="this.state.data"/>
+            <div class="o_tally_report_head">
+                <span class="o_tally_report_title" t-out="d and d.title ? d.title : ''"/>
+                <span class="o_tally_muted" t-if="d and d.subtitle" t-out="d.subtitle"/>
+                <span class="o_tally_period" t-if="!['stockitem', 'voucherview', 'imei'].includes(this.kind)">
+                    <t t-if="this.showsFrom"><t t-out="this.fmtDate(this.state.from)"/> to </t>
+                    <t t-out="this.fmtDate(this.state.to)"/>
+                </span>
+            </div>
+            <div class="o_tally_message" t-if="this.state.error" t-out="this.state.error"/>
+            <div class="o_tally_muted" t-if="this.state.loading">Loading…</div>
+
+            <!-- Trial Balance / Group Summary -->
+            <t t-if="this.kind === 'tree' and d">
+                <table class="o_tally_report_table">
+                    <thead>
+                        <tr>
+                            <th>Particulars</th>
+                            <t t-if="this.state.detailed">
+                                <th class="o_num">Opening</th>
+                                <th class="o_num">Debit</th>
+                                <th class="o_num">Credit</th>
+                            </t>
+                            <th class="o_num">Closing Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="d.rows" t-as="row" t-key="row.node">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row), 'o_tally_group': row.kind === 'group' }"
+                                t-on-click="() => this.choose(row)">
+                                <td><t t-out="row.label"/><span class="o_tally_muted" t-if="row.code"> <t t-out="row.code"/></span></td>
+                                <t t-if="this.state.detailed">
+                                    <td class="o_num" t-out="this.fmtDrCr(row.opening)"/>
+                                    <td class="o_num" t-out="this.fmt(row.debit, true)"/>
+                                    <td class="o_num" t-out="this.fmt(row.credit, true)"/>
+                                </t>
+                                <td class="o_num" t-out="this.fmtDrCr(row.closing)"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Grand Total</td>
+                            <t t-if="this.state.detailed">
+                                <td class="o_num" t-out="this.fmtDrCr(d.total.opening)"/>
+                                <td class="o_num" t-out="this.fmt(d.total.debit)"/>
+                                <td class="o_num" t-out="this.fmt(d.total.credit)"/>
+                            </t>
+                            <td class="o_num" t-out="this.fmtDrCr(d.total.closing)"/>
+                        </tr>
+                    </tfoot>
+                </table>
+            </t>
+
+            <!-- Balance Sheet and Profit & Loss: two sides -->
+            <t t-if="(this.kind === 'bs' or this.kind === 'pl') and d">
+                <t t-set="left" t-value="this.kind === 'bs' ? d.liabilities : d.expenses"/>
+                <t t-set="right" t-value="this.kind === 'bs' ? d.assets : d.incomes"/>
+                <div class="o_tally_two_sides">
+                    <table class="o_tally_report_table">
+                        <thead><tr><th t-out="this.kind === 'bs' ? 'Liabilities' : 'Particulars (Expenses)'"/><th class="o_num">Amount</th></tr></thead>
+                        <tbody>
+                            <t t-foreach="left" t-as="row" t-key="row.node + row.label">
+                                <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                    <td t-out="row.label"/><td class="o_num" t-out="this.fmt(row.amount)"/>
+                                </tr>
+                            </t>
+                            <tr t-if="this.kind === 'pl' and this.netProfit >= 0" class="o_tally_group">
+                                <td>Nett Profit</td><td class="o_num" t-out="this.fmt(this.netProfit)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <table class="o_tally_report_table">
+                        <thead><tr><th t-out="this.kind === 'bs' ? 'Assets' : 'Particulars (Income)'"/><th class="o_num">Amount</th></tr></thead>
+                        <tbody>
+                            <t t-foreach="right" t-as="row" t-key="row.node + row.label">
+                                <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                    <td t-out="row.label"/><td class="o_num" t-out="this.fmt(row.amount)"/>
+                                </tr>
+                            </t>
+                            <tr t-if="this.kind === 'pl' and this.netProfit &lt; 0" class="o_tally_group">
+                                <td>Nett Loss</td><td class="o_num" t-out="this.fmt(-this.netProfit)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="o_tally_total"><span>Total</span><span class="o_num" t-out="this.fmt(d.total)"/></div>
+            </t>
+
+            <!-- Ledger vouchers -->
+            <t t-if="this.kind === 'ledger' and d">
+                <table class="o_tally_report_table">
+                    <thead>
+                        <tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th>
+                            <th class="o_num">Debit</th><th class="o_num">Credit</th><th class="o_num">Balance</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr class="o_tally_group"><td/><td>Opening Balance</td><td/><td/><td/><td/>
+                            <td class="o_num" t-out="this.fmtDrCr(d.opening)"/></tr>
+                        <t t-foreach="d.rows" t-as="row" t-key="row_index">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                <td t-out="this.fmtDate(row.date)"/>
+                                <td><t t-out="row.particulars"/><div class="o_tally_muted" t-if="this.state.detailed and row.narration" t-out="row.narration"/></td>
+                                <td t-out="row.voucher_type"/>
+                                <td t-out="row.number"/>
+                                <td class="o_num" t-out="this.fmt(row.debit, true)"/>
+                                <td class="o_num" t-out="this.fmt(row.credit, true)"/>
+                                <td class="o_num" t-out="this.fmtDrCr(row.balance)"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                    <tfoot>
+                        <tr><td/><td>Current Total</td><td/><td/>
+                            <td class="o_num" t-out="this.fmt(d.total_debit)"/><td class="o_num" t-out="this.fmt(d.total_credit)"/><td/></tr>
+                        <tr><td/><td>Closing Balance</td><td/><td/><td/><td/>
+                            <td class="o_num" t-out="this.fmtDrCr(d.closing)"/></tr>
+                    </tfoot>
+                </table>
+            </t>
+
+            <!-- Day Book -->
+            <t t-if="this.kind === 'daybook' and d">
+                <table class="o_tally_report_table">
+                    <thead>
+                        <tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th>
+                            <th class="o_num">Debit Amount</th><th class="o_num">Credit Amount</th></tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="d.rows" t-as="row" t-key="row.move_id">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                <td t-out="this.fmtDate(row.date)"/>
+                                <td t-out="row.particulars"/>
+                                <td t-out="row.voucher_type"/>
+                                <td t-out="row.number"/>
+                                <td class="o_num" t-out="this.fmt(row.debit, true)"/>
+                                <td class="o_num" t-out="this.fmt(row.credit, true)"/>
+                            </tr>
+                        </t>
+                        <tr t-if="!d.rows.length"><td colspan="6" class="o_tally_muted">No vouchers in this period. F2 changes the date.</td></tr>
+                    </tbody>
+                </table>
+            </t>
+
+            <!-- Outstandings -->
+            <t t-if="this.kind === 'outstanding' and d">
+                <table class="o_tally_report_table">
+                    <thead>
+                        <tr><th>Date</th><th>Ref. No.</th><th>Party's Name</th><th class="o_num">Pending Amount</th>
+                            <th>Due on</th><th class="o_num">Overdue by days</th></tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="d.rows" t-as="row" t-key="row_index">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                <td t-out="this.fmtDate(row.date)"/>
+                                <td><t t-out="row.number"/><span class="o_tally_muted" t-if="row.ref"> <t t-out="row.ref"/></span></td>
+                                <td t-out="row.party"/>
+                                <td class="o_num" t-out="this.fmt(row.pending)"/>
+                                <td t-out="this.fmtDate(row.due)"/>
+                                <td class="o_num" t-out="row.overdue_days || ''"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                    <tfoot><tr><td/><td/><td>Total</td><td class="o_num" t-out="this.fmt(d.total)"/><td/><td/></tr></tfoot>
+                </table>
+            </t>
+
+            <!-- Stock Summary -->
+            <t t-if="this.kind === 'stock' and d">
+                <table class="o_tally_report_table">
+                    <thead><tr><th>Particulars</th><th class="o_num">Quantity</th><th class="o_num">Rate</th><th class="o_num">Value</th></tr></thead>
+                    <tbody>
+                        <t t-foreach="d.rows" t-as="row" t-key="row.node">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row), 'o_tally_group': row.kind === 'group' }"
+                                t-on-click="() => this.choose(row)">
+                                <td t-att-class="{ 'o_tally_indent': row.indent }" t-out="row.label"/>
+                                <td class="o_num"><t t-out="this.fmtQty(row.qty)"/> <t t-out="row.uom || ''"/></td>
+                                <td class="o_num" t-out="row.kind === 'item' ? this.fmt(row.rate) : ''"/>
+                                <td class="o_num" t-out="this.fmt(row.value)"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                    <tfoot><tr><td>Grand Total</td><td/><td/><td class="o_num" t-out="this.fmt(d.total_value)"/></tr></tfoot>
+                </table>
+            </t>
+
+            <!-- One item's IMEIs on hand -->
+            <t t-if="this.kind === 'stockitem' and d">
+                <table class="o_tally_report_table">
+                    <thead><tr><th>IMEI 1</th><th>IMEI 2</th><th>Godown</th><th class="o_num">Qty</th><th>In since</th><th class="o_num">Value</th></tr></thead>
+                    <tbody>
+                        <t t-foreach="d.rows" t-as="row" t-key="row_index">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                <td t-out="row.imei || '(no serial)'"/><td t-out="row.imei2"/><td t-out="row.godown"/>
+                                <td class="o_num" t-out="this.fmtQty(row.qty)"/><td t-out="this.fmtDate(row.in_date)"/>
+                                <td class="o_num" t-out="this.fmt(row.value, true)"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                    <tfoot><tr><td>Total</td><td/><td/><td class="o_num" t-out="this.fmtQty(d.total_qty)"/><td/><td/></tr></tfoot>
+                </table>
+            </t>
+
+            <!-- IMEI Enquiry -->
+            <t t-if="this.kind === 'imei'">
+                <div class="o_tally_row">
+                    <label>IMEI</label>
+                    <input type="text" class="o_tally_input o_tally_focus" data-imei-input="" data-autofocus=""
+                           inputmode="numeric" autocomplete="off" t-att-value="this.state.imeiQuery"/>
+                    <span class="o_tally_muted">Scan IMEI 1 or IMEI 2 and press Enter</span>
+                </div>
+                <t t-if="d and !d.found"><div class="o_tally_message" t-out="d.message"/></t>
+                <t t-if="d and d.found">
+                    <div class="o_tally_imei_card">
+                        <div><b t-out="d.product"/></div>
+                        <div>IMEI 1 <t t-out="d.imei"/> · IMEI 2 <t t-out="d.imei2 || '-'"/></div>
+                        <div t-if="d.where">In stock at <t t-out="d.where"/></div>
+                        <div t-if="d.sold_to">Sold to <t t-out="d.sold_to"/> on <t t-out="this.fmtDate(d.sold_on)"/></div>
+                        <div t-if="d.warranty_end">
+                            Warranty till <t t-out="this.fmtDate(d.warranty_end)"/>
+                            <span t-att-class="d.in_warranty ? 'o_tally_ok' : 'o_tally_bad'" t-out="d.in_warranty ? '(in warranty)' : '(expired)'"/>
+                        </div>
+                    </div>
+                    <table class="o_tally_report_table">
+                        <thead><tr><th>Date</th><th>From</th><th>To</th><th>Party</th><th>Transfer</th><th>Voucher</th></tr></thead>
+                        <tbody>
+                            <t t-foreach="d.history" t-as="row" t-key="row_index">
+                                <tr t-att-class="{ 'o_tally_active': this.isActive(row) }" t-on-click="() => this.choose(row)">
+                                    <td t-out="this.fmtDate(row.date)"/><td t-out="row.from"/><td t-out="row.to"/>
+                                    <td t-out="row.party"/><td t-out="row.transfer"/><td t-out="row.invoice"/>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </t>
+            </t>
+
+            <!-- One voucher -->
+            <t t-if="this.kind === 'voucherview' and d">
+                <div class="o_tally_imei_card">
+                    <div><b t-out="d.voucher_type"/> No. <t t-out="d.number"/> · <t t-out="this.fmtDate(d.date)"/>
+                        <span class="o_tally_muted" t-if="d.state !== 'posted'"> (<t t-out="d.state"/>)</span></div>
+                    <div t-if="d.party">Party: <t t-out="d.party"/></div>
+                    <div t-if="d.ref">Ref: <t t-out="d.ref"/></div>
+                </div>
+                <table class="o_tally_report_table">
+                    <thead><tr><th>Particulars</th><th>Item</th><th class="o_num">Qty</th><th class="o_num">Rate</th>
+                        <th class="o_num">Debit</th><th class="o_num">Credit</th></tr></thead>
+                    <tbody>
+                        <t t-foreach="d.lines" t-as="row" t-key="row_index">
+                            <tr t-att-class="{ 'o_tally_active': this.isActive(row) }">
+                                <td><t t-out="row.ledger"/><div class="o_tally_muted" t-if="row.name" t-out="row.name"/></td>
+                                <td t-out="row.item"/>
+                                <td class="o_num" t-out="row.qty ? this.fmtQty(row.qty) : ''"/>
+                                <td class="o_num" t-out="row.rate ? this.fmt(row.rate) : ''"/>
+                                <td class="o_num" t-out="this.fmt(row.debit, true)"/>
+                                <td class="o_num" t-out="this.fmt(row.credit, true)"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+                <div class="o_tally_muted" t-if="d.narration">Narration: <t t-out="d.narration"/></div>
+                <div class="o_tally_muted">Enter or Alt+A: alter this voucher in Odoo · Esc: back</div>
+            </t>
+
+            <!-- Period popup (F2) -->
+            <div class="o_tally_popup o_tally_period_popup" t-if="this.state.period">
+                <div class="o_tally_popup_title">Change Period</div>
+                <div class="o_tally_row" t-if="this.showsFrom">
+                    <label>From</label>
+                    <input type="text" class="o_tally_input" data-period-field="from" t-att-value="this.state.period.from"/>
+                </div>
+                <div class="o_tally_row">
+                    <label>To</label>
+                    <input type="text" class="o_tally_input" data-period-field="to" t-att-value="this.state.period.to"/>
+                </div>
+                <div class="o_tally_muted">Enter: apply · Esc: cancel</div>
+            </div>
+        </div>
+    </t>
+</templates>

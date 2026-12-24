@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="tally_mode.PickList">
+        <div class="o_tally_picklist">
+            <div class="o_tally_picklist_title" t-out="this.props.title"/>
+            <div class="o_tally_picklist_create" t-if="this.props.canCreate">Alt+C: Create</div>
+            <div class="o_tally_picklist_body" t-ref="this.list">
+                <t t-foreach="this.props.options" t-as="option" t-key="option.key">
+                    <div class="o_tally_option"
+                         t-att-class="{ 'o_tally_active': option_index === this.props.index, 'o_tally_end': option.key === 'end' }"
+                         t-on-mousedown.prevent="() => this.props.onChoose(option_index)">
+                        <span t-out="option.label"/>
+                        <span class="o_tally_muted" t-out="option.sub || ''"/>
+                    </div>
+                </t>
+                <div class="o_tally_muted" t-if="!this.props.options.length">Nothing matches.</div>
+            </div>
+        </div>
+    </t>
+</templates>
