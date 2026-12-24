@@ -12,6 +12,9 @@
         'phone_trade',
         'tally_mode',
     ],
+    'data': [
+        'views/res_users_views.xml',
+    ],
     'post_init_hook': 'post_init_hook',
     'installable': True,
     'application': True,

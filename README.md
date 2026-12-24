@@ -26,12 +26,29 @@ product categories, price levels are price lists, IMEIs are Odoo serial numbers.
 
 ```bash
 docker compose build
-scripts/new-db.sh store            # database "store" on the Indian chart (GST taxes), tally_store installed
+scripts/new-db.sh store                                  # database "store" on the Indian chart (GST taxes), tally_store installed
+scripts/create-admin.sh store owner@yourstore.in "Owner Name"   # first admin; asks for the password twice
 docker compose up -d
 ```
 
-Open http://localhost:8069, sign in as `admin` / `admin` (change it at once), and click **Tally**
-in the app menu. Tally mode opens full screen on the Gateway of Tally.
+Open http://localhost:8069, sign in with the admin you just created, and click **Tally** in the
+app menu. Tally mode opens full screen on the Gateway of Tally. `new-db.sh` also leaves Odoo's
+default `admin` / `admin` login: archive it (Settings → Users) once your own admin works.
+
+## Users (no email needed)
+
+The store has no outgoing mail server, so Odoo never sends invitation or password emails:
+
+- `scripts/create-admin.sh <database> <login> ["Full Name"]` creates the first administrator (all
+  Settings, Accounting, Inventory, Sales, Purchase, POS and Tally Mode admin rights). Run it again
+  with the same login to reset that admin's password. The password is typed at a prompt, never on
+  the command line.
+- After that, an admin adds staff in Settings → Users → New and types the user's password in the
+  **Password** field on the form. Give staff the *Tally Mode / User* role (enter vouchers, can't alter
+  past ones); *Tally Mode / Administrator* can alter vouchers dated before today.
+- To reset a staff password, type a new one in the same field and save.
+- Once a mail server is set up, set the system parameter `tally_store.send_invite_emails` to `True`
+  to go back to Odoo's invitation emails.
 
 Before hosting it anywhere reachable: set a strong `admin_passwd` in `config/odoo.conf`, put
 Nginx with HTTPS in front (`proxy_mode` is already on), set `list_db = False` once the database

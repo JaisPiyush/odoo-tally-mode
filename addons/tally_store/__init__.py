@@ -1,3 +1,6 @@
+from . import models
+
+
 def post_init_hook(env):
     """Set up the Tally voucher journals on companies that already have a chart of accounts.
 

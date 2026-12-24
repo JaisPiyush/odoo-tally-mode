@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Admins type the user's password on the form: no invitation email is sent. -->
+    <record id="view_users_form_set_password" model="ir.ui.view">
+        <field name="name">res.users.form.set.password</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='email']" position="after">
+                <label for="new_password" class="d-md-none" groups="base.group_system"/>
+                <div name="tally_new_password" class="d-flex align-items-baseline w-md-50 gap-2"
+                     groups="base.group_system" invisible="id == uid">
+                    <i class="oi d-none d-md-block" data-icon="lock" title="Password"/>
+                    <field name="new_password" password="True" required="not id"
+                           placeholder="Password (new user) / leave empty to keep"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
