@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_tally_backup" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.tally.backup</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='integration']" position="after">
+                <block title="Backups (Cloudflare R2)" name="tally_backup_setting_container" groups="base.group_system">
+                    <setting string="R2 bucket" help="Where the daily full backups (database and filestore) go">
+                        <div class="content-group">
+                            <div class="row mt8"><label for="tally_backup_account_id" class="col-lg-4 o_light_label"/><field name="tally_backup_account_id"/></div>
+                            <div class="row"><label for="tally_backup_bucket" class="col-lg-4 o_light_label"/><field name="tally_backup_bucket"/></div>
+                            <div class="row"><label for="tally_backup_access_key" class="col-lg-4 o_light_label"/><field name="tally_backup_access_key"/></div>
+                            <div class="row"><label for="tally_backup_secret_key" class="col-lg-4 o_light_label"/><field name="tally_backup_secret_key" password="True"/></div>
+                            <div class="row"><label for="tally_backup_endpoint" class="col-lg-4 o_light_label"/><field name="tally_backup_endpoint" placeholder="Only for a non-R2 S3 service"/></div>
+                            <div class="mt8">
+                                <button name="action_tally_backup_test" type="object" string="Test connection" icon="oi-arrow-right" class="btn-link"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting string="Daily backups" help="Named YYYYMMDD.zip. Older ones are deleted after each new backup is uploaded.">
+                        <div class="content-group">
+                            <div class="row mt8"><label for="tally_backup_daily_folder" class="col-lg-4 o_light_label"/><field name="tally_backup_daily_folder"/></div>
+                            <div class="row"><label for="tally_backup_keep_days" class="col-lg-4 o_light_label"/><field name="tally_backup_keep_days"/></div>
+                            <div class="row"><label for="tally_backup_timezone" class="col-lg-4 o_light_label"/><field name="tally_backup_timezone"/></div>
+                        </div>
+                    </setting>
+                    <setting string="Checkpoints" help="Kept for good. A new one is made when this much time has passed since the newest checkpoint.">
+                        <div class="content-group">
+                            <div class="row mt8"><label for="tally_backup_checkpoint_folder" class="col-lg-4 o_light_label"/><field name="tally_backup_checkpoint_folder"/></div>
+                            <div class="row">
+                                <label for="tally_backup_checkpoint_every" class="col-lg-4 o_light_label"/>
+                                <div class="col-lg-8 d-flex gap-2">
+                                    <field name="tally_backup_checkpoint_every" class="oe_inline"/>
+                                    <field name="tally_backup_checkpoint_unit" class="oe_inline"/>
+                                </div>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting string="Status" help="The backup runs once a day on its own">
+                        <div class="content-group">
+                            <div class="row mt8"><label for="tally_backup_last_run" class="col-lg-4 o_light_label"/><field name="tally_backup_last_run"/></div>
+                            <div class="row"><label for="tally_backup_last_result" class="col-lg-4 o_light_label"/><field name="tally_backup_last_result"/></div>
+                            <div class="row"><label for="tally_backup_cron_nextcall" class="col-lg-4 o_light_label"/><field name="tally_backup_cron_nextcall"/></div>
+                            <div class="mt8 d-flex gap-3">
+                                <button name="action_tally_backup_now" type="object" string="Back up now" icon="oi-arrow-right" class="btn-link"/>
+                                <button name="action_tally_backup_schedule" type="object" string="Change backup time" icon="oi-arrow-right" class="btn-link"/>
+                            </div>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

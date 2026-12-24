@@ -11,6 +11,7 @@
         'base_accounting_kit',
         'phone_trade',
         'tally_mode',
+        'tally_backup',
     ],
     'data': [
         'views/res_users_views.xml',

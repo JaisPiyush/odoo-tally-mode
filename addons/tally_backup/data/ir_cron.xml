@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Daily at 02:00 India time (20:30 UTC). Change the time on the scheduled action itself. -->
+    <record id="ir_cron_tally_backup" model="ir.cron">
+        <field name="name">Backups: daily backup to Cloudflare R2</field>
+        <field name="model_id" ref="model_tally_backup"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_run()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now().replace(hour=20, minute=30, second=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

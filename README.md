@@ -16,10 +16,11 @@ product categories, price levels are price lists, IMEIs are Odoo serial numbers.
 |---|---|
 | `addons/tally_mode` | The Tally-mode app: screens, voucher engine, reports, Excel export, voucher lock, hidden ledgers |
 | `addons/phone_trade` | IMEI 1 / IMEI 2 on Odoo serial numbers, Luhn check, duplicate check, warranty dates |
+| `addons/tally_backup` | Daily full backups (database + filestore) to Cloudflare R2, with retention and checkpoints |
 | `addons/tally_store` | One module that installs everything the store needs (Indian accounting, inventory, sales, purchase, POS, accounting kit, the two add-ons above) |
 | `vendor/` | Cybrosys `base_accounting_kit` 20.0.4 and `qifparse`, copied so the image builds offline (see `vendor/VENDORED.md`) |
 | `Dockerfile`, `docker-compose.yml`, `config/odoo.conf` | Odoo 20 + PostgreSQL 16 |
-| `scripts/` | `new-db.sh` (fresh store database), `test.sh` (server tests) |
+| `scripts/` | `new-db.sh` (fresh store database), `create-admin.sh` (first admin), `restore-backup.sh`, `test.sh` (server tests) |
 | `tests/ui` | Keyboard test that drives Tally mode in Odoo's real web client |
 
 ## Run it
@@ -54,6 +55,29 @@ Before hosting it anywhere reachable: set a strong `admin_passwd` in `config/odo
 Nginx with HTTPS in front (`proxy_mode` is already on), set `list_db = False` once the database
 exists, and back up the `db-data` and `odoo-data` volumes. The `./addons` bind mount in
 `docker-compose.yml` is for development; remove it in production so the image's copy is used.
+
+## Backups (Cloudflare R2)
+
+Once a day (02:00 India time by default) Odoo makes a full backup: the PostgreSQL dump plus the
+filestore (attachments), in Odoo's own backup .zip format. Set it up in Settings → General
+Settings → **Backups (Cloudflare R2)**:
+
+| Setting | Meaning |
+|---|---|
+| R2 Account ID, Bucket, Access Key ID, Secret Access Key | From Cloudflare: R2 → Manage API tokens (an Object Read & Write token for this bucket) |
+| Daily folder (default `daily`) | Where each day's backup goes, as `YYYYMMDD.zip` |
+| Keep daily backups for (default 7 days) | After each new backup is uploaded, older daily backups are deleted. The newest is never deleted |
+| Checkpoint folder (default `checkpoints`) | Long-term copies, also `YYYYMMDD.zip`, never deleted |
+| Checkpoint every (e.g. 10 days, 15 days, 1 month, 3 months) | When this much time has passed since the newest checkpoint, that day's backup is also copied here |
+| Date backups by | Time zone used for the date in the file name |
+
+**Test connection** checks the bucket, **Back up now** runs one at once, and **Change backup time**
+opens the scheduled action. The last run and its result show on the same page. Deleting old
+daily backups only happens after the new one is safely uploaded, and only files named
+`YYYYMMDD.zip` directly in the daily folder are ever deleted. Large backups upload in parts.
+
+To restore, download a `.zip` from R2 and run `scripts/restore-backup.sh <new-database> <file.zip>`
+(the restored copy has its backup schedule switched off), or use Odoo's database manager → Restore.
 
 ## Keys
 
