@@ -103,6 +103,10 @@ export function keyName(ev) {
     if (key === " ") {
         key = "Space";
     }
+    // On a Mac, Alt+letter types a symbol (Alt+G gives "©"): use the physical key instead.
+    if (ev.altKey && ev.code && /^Key[A-Z]$/.test(ev.code)) {
+        key = ev.code.slice(3);
+    }
     if (key && key.length === 1) {
         key = key.toUpperCase();
     }

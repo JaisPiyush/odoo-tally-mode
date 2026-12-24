@@ -22,18 +22,20 @@
                     </t>
                 </div>
             </div>
-            <div class="o_tally_goto" t-if="this.state.goto">
-                <div class="o_tally_popup_title">Go To</div>
+            <div class="o_tally_goto" t-att-class="{ 'o_tally_goto_odoo': this.state.goto.mode === 'odoo' }" t-if="this.state.goto">
+                <div class="o_tally_popup_title" t-out="this.gotoTitle"/>
                 <input type="text" class="o_tally_input o_tally_focus" t-ref="this.gotoInput"
                        autocomplete="off" t-att-value="this.state.goto.query" t-on-input="this.onGotoInput"/>
                 <div class="o_tally_picklist_body">
                     <t t-foreach="this.gotoOptions" t-as="d" t-key="d.label">
-                        <div class="o_tally_option" t-att-class="{ 'o_tally_active': d_index === this.state.goto.index }"
+                        <div class="o_tally_option" t-att-class="{ 'o_tally_active': d_index === this.state.goto.index, 'o_tally_odoo_option': d.odoo }"
                              t-on-mousedown.prevent="() => this.chooseGoto(d)">
                             <span t-out="d.label"/>
                         </div>
                     </t>
+                    <div class="o_tally_option o_tally_muted" t-if="!this.gotoOptions.length">No match</div>
                 </div>
+                <div class="o_tally_goto_hint" t-if="this.state.goto.mode === 'odoo'">Type to search their menus too. In Odoo, the Tally button or Alt+Shift+T brings you back.</div>
             </div>
         </div>
     </t>

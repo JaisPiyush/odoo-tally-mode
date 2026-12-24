@@ -84,12 +84,13 @@ To restore, download a `.zip` from R2 and run `scripts/restore-backup.sh <new-da
 
 | Where | Key | Does |
 |---|---|---|
-| Anywhere | Alt+G | Go To: type to find any report, voucher or master |
+| Anywhere | Alt+G | Go To: type to find any report, voucher or master (Odoo's apps and menus are listed too, as "Odoo: …") |
+| | Alt+O | Odoo Apps: Inventory, Sales, Point of Sale, Accounting, Settings… Type to search their menus too ("delta" finds Inventory / Stock Tally / Delta Stock); Enter opens it with Odoo's normal menu bar |
 | | Esc | Back one screen |
 | | Ctrl+Q | Leave Tally mode (back to Odoo) |
 | | F4 F5 F6 F7 F8 F9 | Contra, Payment, Receipt, Journal, Sales, Purchase |
 | | Alt+F6 / Alt+F5 | Credit Note / Debit Note |
-| Gateway | C A V D B P T S O I Q | Create, Alter, Vouchers, Day Book, Balance Sheet, Profit & Loss, Trial Balance, Stock Summary, Outstandings, IMEI Enquiry, Quit |
+| Gateway | C A V D B P T S O I J Q | Create, Alter, Vouchers, Day Book, Balance Sheet, Profit & Loss, Trial Balance, Stock Summary, Outstandings, IMEI Enquiry, Jump to Odoo Apps, Quit |
 | Voucher | Enter | Accept the field and move on (Backspace on an empty field steps back) |
 | | Up / Down | Move in the list of values on the right |
 | | Alt+C | Create the master you are choosing (party, ledger, item, godown) in a popup |
@@ -101,6 +102,7 @@ To restore, download a `.zip` from R2 and run `scripts/restore-backup.sh <new-da
 | | F2 | Change the period |
 | | Alt+F1 | Detailed view (opening, debit, credit) |
 | | Alt+E | Export to Excel |
+| Odoo's own screens | Alt+Shift+T | Back to the Gateway of Tally (Ctrl+Shift+T on a Mac). The **Tally** button in the menu bar does the same |
 
 Some browser keys (Ctrl+W, Ctrl+T, Ctrl+N) can't be captured in a normal tab. Install Odoo as
 a browser app or run it in a kiosk window for daily use.
@@ -192,6 +194,7 @@ The keyboard test needs a running server with a database `t2` (admin/admin):
 ```bash
 cd tests/ui && npm install && npm test
 node stock_delta_screens.cjs       # Stock Tally screens: report, SAR, pending list, Resolve popup
+node odoo_apps_jump.cjs            # Alt+O / Go To / J to Odoo's apps and menus, and back with Alt+Shift+T or the Tally button
 ```
 
 It enters a purchase with two IMEIs, a sale found by IMEI 2, a receipt against the invoice

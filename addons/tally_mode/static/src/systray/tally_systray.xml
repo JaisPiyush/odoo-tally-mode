@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="tally_mode.Systray">
+        <button t-if="this.visible" type="button" class="o_nav_entry o_tally_systray_button btn btn-link px-2"
+                data-hotkey="shift+t" title="Back to Tally mode (Alt+Shift+T, or Ctrl+Shift+T on a Mac)" t-on-click="() => this.openTally()">
+            Tally
+        </button>
+    </t>
+</templates>

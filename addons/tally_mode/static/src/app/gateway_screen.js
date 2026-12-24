@@ -47,7 +47,10 @@ export class GatewayScreen extends Component {
                     },
                     {
                         title: "",
-                        items: [{ letter: "Q", label: "Quit", run: () => app.quitTally() }],
+                        items: [
+                            { letter: "J", label: "Jump to Odoo Apps", run: () => app.openOdooApps() },
+                            { letter: "Q", label: "Quit", run: () => app.quitTally() },
+                        ],
                     },
                 ],
             },

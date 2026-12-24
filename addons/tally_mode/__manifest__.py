@@ -1,6 +1,6 @@
 {
     'name': 'Tally Mode',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Accounting/Accounting',
     'summary': 'Keyboard-first TallyPrime-style screens on top of standard Odoo accounting and inventory',
     'description': """
@@ -14,6 +14,8 @@ Tally Mode gives Odoo the TallyPrime way of working without changing what Odoo s
 * Reports with Enter-to-drill and Esc-to-go-back: Balance Sheet, Profit & Loss,
   Trial Balance, Group Summary, Ledger, Day Book, Outstandings, Stock Summary, IMEI Enquiry.
 * Excel export of every report.
+* Jump to Odoo's own apps and menus from Tally mode (Alt+O, Go To, or J on the Gateway), and
+  back with Alt+Shift+T or the Tally button in Odoo's menu bar.
 * Voucher lock: only Tally Mode administrators can alter vouchers dated before today.
 * Hidden ledgers: accounts and parties can be hidden per user from every list and search.
 """,

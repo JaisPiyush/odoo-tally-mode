@@ -1,4 +1,4 @@
-import { Component, onWillStart, proxy, signal, t, useListener, useProps } from "@odoo/owl";
+import { Component, onMounted, onPatched, onWillStart, proxy, signal, t, useListener, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
@@ -7,6 +7,7 @@ import { VoucherScreen } from "../voucher/voucher_screen";
 import { ReportScreen } from "../reports/report_screen";
 import { GatewayScreen } from "./gateway_screen";
 import { MASTERS, destinations } from "./masters";
+import { filterOdooDestinations } from "./odoo_apps";
 
 let screenSeq = 0;
 
@@ -20,6 +21,7 @@ export class TallyApp extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
+        this.menu = useService("menu");
         this.activeScreen = null;
         this.state = proxy({
             info: null,
@@ -32,6 +34,17 @@ export class TallyApp extends Component {
             this.state.info = this.info;
         });
         useListener(window, "keydown", (ev) => this.onKeydown(ev), true);
+        // The Go To / Odoo Apps input only exists after the next render, and the screen under it
+        // grabs focus when it re-renders, so (re)focus it after every render while it is open.
+        // Children's hooks run before the parent's, so this one wins.
+        const focusGoto = () => {
+            const input = this.state.goto && this.gotoInput();
+            if (input && document.activeElement !== input) {
+                input.focus();
+            }
+        };
+        onMounted(focusGoto);
+        onPatched(focusGoto);
     }
 
     get current() {
@@ -127,9 +140,17 @@ export class TallyApp extends Component {
     // ------------------------------------------------------------------
     // Go To (Alt+G)
     // ------------------------------------------------------------------
-    openGoto() {
-        this.state.goto = { query: "", index: 0 };
-        setTimeout(() => this.gotoInput()?.focus(), 0);
+    /** mode "tally": Go To (Alt+G); mode "odoo": Odoo Apps (Alt+O). */
+    openGoto(mode = "tally") {
+        this.state.goto = { query: "", index: 0, mode };
+    }
+
+    openOdooApps() {
+        this.openGoto("odoo");
+    }
+
+    get gotoTitle() {
+        return this.state.goto?.mode === "odoo" ? "Odoo Apps" : "Go To";
     }
 
     get gotoOptions() {
@@ -137,8 +158,23 @@ export class TallyApp extends Component {
         if (!goto || !this.info) {
             return [];
         }
+        if (goto.mode === "odoo") {
+            return filterOdooDestinations(this.menu, goto.query).map((d) => ({ ...d, odoo: true }));
+        }
         const q = goto.query.trim().toLowerCase();
-        return destinations(this.info).filter((d) => !q || d.label.toLowerCase().includes(q));
+        const tally = destinations(this.info).filter((d) => !q || d.label.toLowerCase().includes(q));
+        // Odoo's own apps come after Tally's screens: all apps with no query, matching menus once typing.
+        const odoo = filterOdooDestinations(this.menu, goto.query).map((d) => ({
+            ...d,
+            label: `Odoo: ${d.label}`,
+            odoo: true,
+        }));
+        return [...tally, ...odoo];
+    }
+
+    /** Leave Tally mode for one of Odoo's apps or menus, with Odoo's normal menu bar. */
+    async openOdoo(dest) {
+        await this.menu.selectMenu(dest.menu);
     }
 
     onGotoInput(ev) {
@@ -149,6 +185,10 @@ export class TallyApp extends Component {
     chooseGoto(dest) {
         this.state.goto = null;
         if (!dest) {
+            return;
+        }
+        if (dest.odoo) {
+            this.openOdoo(dest);
             return;
         }
         if (dest.master) {
@@ -185,6 +225,9 @@ export class TallyApp extends Component {
         } else if (name === "Alt+G") {
             this.openGoto();
             handled = true;
+        } else if (name === "Alt+O") {
+            this.openOdooApps();
+            handled = true;
         } else if (name === "Ctrl+Q") {
             this.quitTally();
             handled = true;
@@ -219,6 +262,8 @@ export class TallyApp extends Component {
             goto.index = Math.max(0, goto.index - 1);
         } else if (name === "Enter") {
             this.chooseGoto(options[goto.index]);
+        } else if (name === "Alt+G" || name === "Alt+O") {
+            this.openGoto(name === "Alt+O" ? "odoo" : "tally");
         } else {
             return false;
         }
@@ -234,6 +279,7 @@ export class TallyApp extends Component {
         const kind = this.current.kind;
         const common = [
             { key: "Alt+G", label: "Go To" },
+            { key: "Alt+O", label: "Odoo Apps" },
             { key: "Esc", label: "Back" },
             { key: "Ctrl+Q", label: "Quit Tally mode" },
         ];
