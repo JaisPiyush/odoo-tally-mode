@@ -1,0 +1,168 @@
+# -*- coding: utf-8 -*-
+#############################################################################
+#
+#    Cybrosys Technologies Pvt. Ltd.
+#
+#    Copyright (C) 2025-TODAY Cybrosys Technologies(<https://www.cybrosys.com>)
+#    Author: Cybrosys Techno Solutions(<https://www.cybrosys.com>)
+#
+#    You can modify it under the terms of the GNU LESSER
+#    GENERAL PUBLIC LICENSE (LGPL v3), Version 3.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU LESSER GENERAL PUBLIC LICENSE (LGPL v3) for more details.
+#
+#    You should have received a copy of the GNU LESSER GENERAL PUBLIC LICENSE
+#    (LGPL v3) along with this program.
+#    If not, see <http://www.gnu.org/licenses/>.
+#
+#############################################################################
+from odoo import api, fields, models
+
+
+# ---------------------------------------------------------
+# Account Financial Report
+# ---------------------------------------------------------
+class AccountFinancialReport(models.Model):
+    _name = "account.financial.report"
+    _description = "Account Report"
+    _rec_name = 'name'
+
+    @api.depends('parent_id', 'parent_id.level')
+    def _get_level(self):
+        """Returns a dictionary with key=the ID of a record and
+         value = the level of this
+           record in the tree structure."""
+        for report in self:
+            level = 0
+            if report.parent_id:
+                level = report.parent_id.level + 1
+            report.level = level
+
+    def _get_children_by_order(self):
+        """returns a recordset of all the children computed recursively,
+         and sorted by sequence. Ready for the printing"""
+        res = self
+        children = self.search([('parent_id', 'in', self.ids)],
+                               order='sequence ASC')
+        if children:
+            for child in children:
+                res += child._get_children_by_order()
+        return res
+
+    name = fields.Char('Report Name', required=True, translate=True)
+    parent_id = fields.Many2one('account.financial.report', 'Parent')
+    children_ids = fields.One2many(
+        'account.financial.report',
+        'parent_id',
+        'Account Report')
+    sequence = fields.Integer('Sequence')
+    level = fields.Integer(compute='_get_level', string='Level', store=True, recursive=True)
+    type = fields.Selection(
+        [('sum', 'View'),
+         ('accounts', 'Accounts'),
+         ('account_type', 'Account Type'),
+         ('account_report', 'Report Value')],
+        'Type',
+        default='sum')
+    account_ids = fields.Many2many(
+        'account.account',
+        'account_account_financial_report',
+        'report_line_id',
+        'account_id',
+        'Accounts')
+    account_report_id = fields.Many2one(
+        'account.financial.report',
+        'Report Value')
+    account_type_ids = fields.Selection(
+        selection=[
+            ("asset_receivable", "Receivable"),
+            ("asset_cash", "Bank and Cash"),
+            ("asset_current", "Current Assets"),
+            ("asset_non_current", "Non-current Assets"),
+            ("asset_prepayments", "Prepayments"),
+            ("asset_fixed", "Fixed Assets"),
+            ("liability_payable", "Payable"),
+            ("liability_credit_card", "Credit Card"),
+            ("liability_current", "Current Liabilities"),
+            ("liability_non_current", "Non-current Liabilities"),
+            ("equity", "Equity"),
+            ("equity_unaffected", "Current Year Earnings"),
+            ("income", "Income"),
+            ("income_other", "Other Income"),
+            ("expense", "Expenses"),
+            ("expense_other", "Other Expenses"),
+            ("expense_depreciation", "Depreciation"),
+            ("expense_direct_cost", "Cost of Revenue"),
+            ("off_balance", "Off-Balance Sheet"),
+        ],
+        string="Account Type",
+        help="These types are defined according to your country. The type contains more information " \
+             "about the account and its specificities."
+    )
+
+    sign = fields.Selection(
+        [("-1", 'Reverse balance sign'), ("1", 'Preserve balance sign')],
+        'Sign on Reports', required=True, default="1",
+        help='For accounts that are typically more'
+             ' debited than credited and that you'
+             ' would like to print as negative'
+             ' amounts in your reports, you should'
+             ' reverse the sign of the balance;'
+             ' e.g.: Expense account. The same applies'
+             ' for accounts that are typically more'
+             ' credited than debited and that you would'
+             ' like to print as positive amounts in'
+             ' your reports; e.g.: Income account.')
+    display_detail = fields.Selection(
+        [('no_detail', 'No detail'),
+         ('detail_flat', 'Display children flat'),
+         ('detail_with_hierarchy', 'Display children with hierarchy')],
+        'Display details',
+        default='detail_flat')
+    style_overwrite = fields.Selection(
+        [('0', 'Automatic formatting'),
+         ('1', 'Main Title 1 (bold, underlined)'),
+         ('2', 'Title 2 (bold)'),
+         ('3', 'Title 3 (bold, smaller)'),
+         ('4', 'Normal Text'),
+         ('5', 'Italic Text (smaller)'),
+         ('6', 'Smallest Text')],
+        'Financial Report Style',
+        default='0',
+        help="You can set up here the format you want this"
+             " record to be displayed. If you leave the"
+             " automatic formatting, it will be computed"
+             " based on the financial reports hierarchy "
+             "(auto-computed field 'level').")
+    earnings_period = fields.Selection(
+        [('current', 'Current fiscal year'), ('earlier', 'Earlier fiscal years')],
+        string="Period",
+        help="Report Value lines: only the result of this part of the time "
+             "(the fiscal year of the report date, or the years before it), "
+             "with the entries of the Current Year Earnings account of the "
+             "same dates, e.g. the year-end closing.")
+
+    @api.model
+    def _split_balance_sheet_earnings(self):
+        """Upgrade: the Balance Sheet's earnings in two lines, this fiscal
+        year's and the earlier years' (the line records are no-update);
+        only when they are still as shipped."""
+        current = self.env.ref('base_accounting_kit.account_financial_report_current_year_earnings0',
+                               raise_if_not_found=False)
+        earlier = self.env.ref('base_accounting_kit.account_financial_report_profitloss_toreport0',
+                               raise_if_not_found=False)
+        pl = self.env.ref('base_accounting_kit.account_financial_report_profitandloss0',
+                          raise_if_not_found=False)
+        if not (current and earlier and pl):
+            return
+        if current.type == 'account_type' and current.account_type_ids == 'equity_unaffected':
+            current.write({'type': 'account_report', 'account_report_id': pl.id,
+                           'account_type_ids': False, 'earnings_period': 'current',
+                           'display_detail': 'no_detail'})
+        if earlier.type == 'account_report' and not earlier.earnings_period:
+            earlier.with_context(lang='en_US').write({'earnings_period': 'earlier'})
+            if earlier.with_context(lang='en_US').name == 'Profit (Loss) to report':
+                earlier.update_field_translations('name', {'en_US': "Earlier Years' Earnings"})

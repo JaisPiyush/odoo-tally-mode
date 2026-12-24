@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Budget lines planned on the analytic account (read only here). -->
+    <record id="analytic_account_view_form_budget" model="ir.ui.view">
+        <field name="name">account.analytic.account.form.budget</field>
+        <field name="model">account.analytic.account</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_form"/>
+        <field name="priority" eval="50"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='main']" position="after">
+                <notebook groups="account.group_account_user">
+                    <page string="Budgets" name="budgets">
+                        <field name="budget_line" readonly="1" nolabel="1">
+                            <list decoration-danger="overspent">
+                                <field name="currency_id" column_invisible="1"/>
+                                <field name="overspent" column_invisible="1"/>
+                                <field name="budget_id"/>
+                                <field name="general_budget_id"/>
+                                <field name="date_from"/>
+                                <field name="date_to"/>
+                                <field name="planned_amount" sum="Planned"/>
+                                <field name="actual_amount" sum="Actual"/>
+                                <field name="progress" widget="progressbar"/>
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+            </xpath>
+        </field>
+    </record>
+</odoo>
