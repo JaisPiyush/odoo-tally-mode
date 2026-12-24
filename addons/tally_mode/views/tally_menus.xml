@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_tally_gateway" model="ir.actions.client">
+        <field name="name">Gateway of Tally</field>
+        <field name="tag">tally_mode.gateway</field>
+        <field name="target">fullscreen</field>
+    </record>
+
+    <menuitem id="menu_tally_root" name="Tally"
+              action="action_tally_gateway"
+              web_icon="tally_mode,static/description/icon.png"
+              groups="group_tally_user" sequence="1"/>
+</odoo>

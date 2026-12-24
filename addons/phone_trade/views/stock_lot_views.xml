@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_lot_form_imei" model="ir.ui.view">
+        <field name="name">stock.lot.form.imei</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="is_handset" invisible="1"/>
+                <field name="imei2" invisible="not is_handset"/>
+                <field name="sale_date" invisible="not sale_date"/>
+                <field name="sale_partner_id" invisible="not sale_partner_id"/>
+                <field name="warranty_end" invisible="not warranty_end"/>
+                <field name="in_warranty" invisible="not warranty_end"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_lot_list_imei" model="ir.ui.view">
+        <field name="name">stock.lot.list.imei</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="imei2" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_lot_search_imei" model="ir.ui.view">
+        <field name="name">stock.lot.search.imei</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.search_product_lot_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="attributes">
+                <attribute name="filter_domain">['|', '|', ('name', 'ilike', self), ('ref', 'ilike', self), ('imei2', 'ilike', self)]</attribute>
+                <attribute name="string">Serial / IMEI</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

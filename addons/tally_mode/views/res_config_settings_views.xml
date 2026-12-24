@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_tally" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.tally</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='account']" position="inside">
+                <block title="Tally Mode" name="tally_mode_setting_container">
+                    <setting help="Only Tally Mode administrators can alter, cancel or delete vouchers dated before today.">
+                        <field name="tally_lock_past_vouchers"/>
+                    </setting>
+                    <setting help="Only Tally Mode administrators can post new vouchers dated before today.">
+                        <field name="tally_block_backdated_entry"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

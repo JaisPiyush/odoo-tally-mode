@@ -1,0 +1,3 @@
+id,name,model_id,group_id/id,operation,domain
+restrict_hidden_accounts,Tally: hidden ledgers (accounts),account.account,,crud,"[('id', 'not in', tally_hidden_account_ids)]"
+restrict_hidden_partners,Tally: hidden ledgers (parties),res.partner,,crud,"[('id', 'not in', tally_hidden_partner_ids)]"

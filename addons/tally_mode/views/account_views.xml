@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_journal_form_tally" model="ir.ui.view">
+        <field name="name">account.journal.form.tally</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='type']" position="after">
+                <field name="tally_voucher_type"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_form_tally" model="ir.ui.view">
+        <field name="name">account.move.form.tally</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//label[@for='journal_id']" position="before">
+                <field name="tally_voucher_type" readonly="state != 'draft'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_line_tree_tally_search" model="ir.ui.view">
+        <field name="name">account.move.search.tally</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_move_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='journal_id']" position="after">
+                <field name="tally_voucher_type"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
