@@ -10,10 +10,16 @@ bills, credit notes and journal entries. Odoo's own screens, the accounting kit'
 future upgrades keep working on the same data. Godowns are Odoo warehouses, stock groups are
 product categories, price levels are price lists, IMEIs are Odoo serial numbers.
 
+> **Now:** the store database runs **Jtc Store**, a new app that is first in the
+> menu and opens after sign-in. The Tally-mode app is uninstalled and no longer part of
+> `tally_store`; its code stays in `addons/tally_mode`, so the sections below about Tally mode
+> describe that code, not what a fresh database installs.
+
 ## What's in the repo
 
 | Path | What it is |
 |---|---|
+| `addons/jtc_store` | **Jtc Store**, the default app: TallyPrime-style menus over Odoo and the accounting kit |
 | `addons/tally_mode` | The Tally-mode app: screens, voucher engine, reports, Excel export, voucher lock, hidden ledgers |
 | `addons/phone_trade` | IMEI 1 / IMEI 2 on Odoo serial numbers, Luhn check, duplicate check, warranty dates |
 | `addons/stock_delta` | Stock tally in the Inventory app: Delta Stock report, Stock Adjustment Records, pending differences and their resolutions |
@@ -33,8 +39,8 @@ scripts/create-admin.sh store owner@yourstore.in "Owner Name"   # first admin; a
 docker compose up -d
 ```
 
-Open http://localhost:8069, sign in with the admin you just created, and click **Tally** in the
-app menu. Tally mode opens full screen on the Gateway of Tally. `new-db.sh` also leaves Odoo's
+Open http://localhost:8069 and sign in with the admin you just created; Jtc Store opens.
+`new-db.sh` also leaves Odoo's
 default `admin` / `admin` login: archive it (Settings → Users) once your own admin works.
 
 ## Users (no email needed)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="jtc_store.Home">
+        <div class="o_jtc_store_home h-100 p-3 text-muted">
+            <t t-out="this.props.action.params?.message"/>
+        </div>
+    </t>
+</templates>

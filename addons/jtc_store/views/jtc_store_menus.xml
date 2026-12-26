@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_jtc_store_home" model="ir.actions.client">
+        <field name="name">Jtc Store</field>
+        <field name="tag">jtc_store.home</field>
+    </record>
+
+    <!-- Neither Odoo nor the accounting kit has a Fund Flow report yet. -->
+    <record id="action_jtc_fund_flow" model="ir.actions.client">
+        <field name="name">Fund Flow</field>
+        <field name="tag">jtc_store.home</field>
+        <field name="params" eval="{'message': 'Fund Flow is not built yet.'}"/>
+    </record>
+
+    <record id="action_jtc_company" model="ir.actions.server">
+        <field name="name">Company</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="code">action = {
+    'type': 'ir.actions.act_window',
+    'name': env.company.name,
+    'res_model': 'res.company',
+    'res_id': env.company.id,
+    'views': [(False, 'form')],
+}</field>
+    </record>
+
+    <!-- Lowest sequence: first in the app menu, so Odoo opens it after sign-in. -->
+    <menuitem id="menu_jtc_store_root" name="Jtc Store"
+              action="action_jtc_store_home"
+              groups="base.group_user" sequence="0"/>
+
+    <menuitem id="menu_jtc_accounting" name="Accounting" parent="menu_jtc_store_root" sequence="10" groups="account.group_account_readonly"/>
+    <menuitem id="menu_jtc_group" name="Group" parent="menu_jtc_accounting" action="action_jtc_group" sequence="10"/>
+    <menuitem id="menu_jtc_ledger" name="Ledger" parent="menu_jtc_accounting" action="action_jtc_ledger" sequence="20"/>
+    <menuitem id="menu_jtc_chart" name="Chart of Accounts" parent="menu_jtc_accounting" action="account.action_account_form" sequence="30"/>
+
+    <menuitem id="menu_jtc_inventory" name="Inventory" parent="menu_jtc_store_root" sequence="20"/>
+    <menuitem id="menu_jtc_category" name="Category" parent="menu_jtc_inventory" action="product.product_tag_action" sequence="10"/>
+    <menuitem id="menu_jtc_stock_group" name="Group" parent="menu_jtc_inventory" action="product.product_category_action_form" sequence="20"/>
+    <menuitem id="menu_jtc_unit" name="Unit" parent="menu_jtc_inventory" action="uom.uom_uom_action_list" sequence="30"/>
+    <menuitem id="menu_jtc_warehouse" name="Warehouse" parent="menu_jtc_inventory" action="stock.action_warehouse_form" sequence="40"/>
+
+    <menuitem id="menu_jtc_transactions" name="Transactions" parent="menu_jtc_store_root" sequence="30"/>
+    <menuitem id="menu_jtc_purchase" name="Purchase" parent="menu_jtc_transactions" action="account.action_move_in_invoice_type" sequence="10"/>
+    <menuitem id="menu_jtc_sales_order" name="Sales Order" parent="menu_jtc_transactions" action="sale.action_orders" sequence="20"/>
+    <menuitem id="menu_jtc_sales" name="Sales" parent="menu_jtc_transactions" action="account.action_move_out_invoice_type" sequence="30"/>
+
+    <menuitem id="menu_jtc_reports" name="Reports" parent="menu_jtc_store_root" sequence="40"/>
+    <menuitem id="menu_jtc_stock_summary" name="Stock Summary" parent="menu_jtc_reports" action="stock.action_product_stock_view" sequence="10"/>
+    <menuitem id="menu_jtc_trial_balance" name="Trial Balance" parent="menu_jtc_reports" action="base_accounting_kit.action_dynamic_trial_balance" sequence="20" groups="account.group_account_readonly"/>
+    <menuitem id="menu_jtc_day_book" name="Day Book" parent="menu_jtc_reports" action="base_accounting_kit.action_dynamic_day_book" sequence="30" groups="account.group_account_readonly"/>
+    <menuitem id="menu_jtc_cash_flow" name="Cash Flow" parent="menu_jtc_reports" action="base_accounting_kit.action_dynamic_cash_flow" sequence="40" groups="account.group_account_readonly"/>
+    <menuitem id="menu_jtc_fund_flow" name="Fund Flow" parent="menu_jtc_reports" action="action_jtc_fund_flow" sequence="50" groups="account.group_account_readonly"/>
+
+    <menuitem id="menu_jtc_company" name="Company" parent="menu_jtc_store_root" action="action_jtc_company"
+              groups="base.group_system" sequence="50"/>
+</odoo>

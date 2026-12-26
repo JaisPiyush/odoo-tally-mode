@@ -13,7 +13,7 @@ class TestUserCreation(TransactionCase):
             user = self.env['res.users'].create({
                 'name': 'Counter Staff', 'login': 'counter1', 'email': 'counter1@example.com',
                 'new_password': 'Counter#2027',
-                'group_ids': [Command.set([self.env.ref('tally_mode.group_tally_user').id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id])],
             })
             invite.assert_not_called()
         # the password the admin typed works

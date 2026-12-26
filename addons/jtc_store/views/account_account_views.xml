@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_form_jtc_group" model="ir.ui.view">
+        <field name="name">account.account.form.jtc.group</field>
+        <field name="model">account.account</field>
+        <field name="inherit_id" ref="account.view_account_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='parent_id']" position="after">
+                <field name="jtc_is_group"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_jtc_group" model="ir.actions.act_window">
+        <field name="name">Groups</field>
+        <field name="res_model">account.account</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('jtc_is_group', '=', True)]</field>
+        <field name="context">{'default_jtc_is_group': True}</field>
+    </record>
+
+    <record id="action_jtc_ledger" model="ir.actions.act_window">
+        <field name="name">Ledgers</field>
+        <field name="res_model">account.account</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('jtc_is_group', '=', False)]</field>
+        <field name="context">{}</field>
+    </record>
+</odoo>

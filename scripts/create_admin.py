@@ -10,7 +10,6 @@ password = os.environ['TALLY_ADMIN_PASSWORD']
 
 group_xmlids = [
     'base.group_system',                  # Settings: Administration
-    'tally_mode.group_tally_admin',       # Tally Mode: Administrator (can alter past vouchers)
     'account.group_account_manager',      # Invoicing / Accounting: Administrator
     'stock.group_stock_manager',          # Inventory: Administrator
     'sales_team.group_sale_manager',      # Sales: Administrator
